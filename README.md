@@ -1,40 +1,41 @@
 # Asistente de analítica con IA sobre el Lakehouse
 
-Proyecto final de **Bases de Datos II**. Un asistente que responde preguntas de negocio en español: genera el SQL, lo ejecuta con un rol de solo lectura y devuelve la respuesta (más adelante, también tabla, gráfica y análisis).
+Proyecto final de **Bases de Datos II**. Un asistente que responde preguntas de negocio en español sobre la capa **Gold** del Lakehouse: genera `SELECT` validados con `sqlglot`, los ejecuta en Neon con un rol de solo lectura, selecciona una gráfica Plotly y transmite el análisis paso a paso en streaming NDJSON.
 
-> **Estado:** entrega 1 (v0.1). Datos cargados en Neon y seguridad por diseño lista. El agente y la API se documentan al terminar la sección 5 de la guía.
+> **Estado:** Backend completo (Fases 0 a 7) con 95 pruebas unitarias pasando. Pendiente para cierre final: interfaz `frontend/` en React + corrida en vivo de `eval/run_eval.py` para llenar las tablas de ablación y benchmark.
+
+---
 
 ## 1. Problema
 
-El Lakehouse del curso (capas bronze, silver y gold en AWS) responde bien a quien sabe SQL, pero un usuario de negocio no. Este proyecto pone un asistente encima de la capa **Gold** para que cualquiera pregunte en lenguaje natural («¿cuáles son las 5 categorías con mayores ventas netas?») y obtenga una respuesta verificable, con el SQL a la vista.
+El Lakehouse del curso (capas bronze, silver y gold en AWS) responde bien a quien domina SQL, pero un usuario de negocio necesita explorar ventas, devoluciones, categorías y tendencias en lenguaje natural («¿cuáles son las 5 categorías con mayores ventas netas?») con respuestas verificables, SQL visible y cifras exactas en COP.
+
+---
 
 ## 2. Arquitectura
 
-```mermaid
-flowchart LR
-    A[Frontend React] -->|POST /ask| B[API FastAPI]
-    B --> C[Contexto: esquema + reglas + ejemplos]
-    C --> D[Agente SQL - LangChain]
-    D -->|SELECT validado con sqlglot| E[(Neon Postgres + pgvector)]
-    E --> D
-    D --> F[Gráfica y análisis]
-    F -->|streaming NDJSON| A
-```
+![Arquitectura del sistema](docs/architecture.svg)
 
-Flujo: la pregunta llega a la API, se arma el prompt con el contexto, el agente escribe un `SELECT`, el validador lo revisa, se ejecuta con el rol `agent_ro` y el resultado vuelve a la interfaz.
+**Flujo por pregunta (`POST /ask`):**
+1. La pregunta se normaliza (`AskRequest`) y consulta el **caché LRU** (`app/cache.py`); si hay *hit*, reproduce el stream NDJSON en ~1 ms con `cached: true`.
+2. Si es *miss*, se combina el contexto **CAG precargado** (DDL compacto de 1 línea por tabla + `valid_values()` + `rules.md`) con **RAG opcional** (`pgvector` + `fastembed` de 384 dimensiones en `rag.knowledge`).
+3. El **agente SQL declarativo** (`sql_agent.yaml` + `loader.py`) usa una única herramienta (`sql_db_query`), validada por **`sqlglot`** (`safety.py`) y ejecutada en Neon con `agent_ro`. Si el proveedor principal falla o supera 15 s, la cadena **`with_fallbacks`** rota automáticamente (`Groq` → `Gemini Key 1` → `Gemini Key 2` → `Ollama` local).
+4. Sobre la tabla resultante, `charts.py` elige la gráfica Plotly (sin `template` pesado) y `analyst.py` transmite el análisis humanizado en español citando cifras exactas en COP.
 
-**Stack:** Neon (Postgres + pgvector), FastAPI, LangChain, Gemini (con Groq y Ollama de respaldo), sqlglot, fastembed, Plotly, React + Vite, Docker Compose.
+**Stack:** Neon (Postgres + `pgvector`), FastAPI, LangChain, Groq + Gemini + Ollama, `sqlglot`, `fastembed`, Plotly, React + Vite, Docker Compose.
+
+---
 
 ## 3. Datos y decisión de la muestra del 20 %
 
-La tabla `fact_sales` del Lakehouse tiene más de 10 millones de filas y el plan gratuito de Neon permite 1 GB por proyecto. Se exportó el **20 % de los pedidos completos** (`mod(order_id, 5) = 0`, con todas las líneas de cada pedido elegido), de modo que las cifras siguen siendo coherentes y se conserva todo el rango de fechas.
+La tabla `fact_sales` del Lakehouse supera los 10 millones de filas y el plan gratuito de Neon permite 1 GB por proyecto. Se exportó el **20 % de los pedidos completos** (`mod(order_id, 5) = 0`, con todas las líneas de cada pedido elegido), preservando coherencia interna y todo el rango de fechas.
 
-> **Limitación:** los totales absolutos son aproximadamente **1/5** de los del Lakehouse completo. El asistente lo indica en sus respuestas.
+> **Limitación:** los totales absolutos son aproximadamente **1/5** del Lakehouse completo. El analista lo aclara en sus respuestas.
 
 ### Datos cargados en Neon (evidencia 1)
 
 | Tabla | Filas |
-|---|---|
+|---|---:|
 | `gold.fact_sales` | 2.277.822 |
 | `gold.dim_date` | 4.019 |
 | `gold.dim_customer` | 296.906 |
@@ -48,78 +49,182 @@ La tabla `fact_sales` del Lakehouse tiene más de 10 millones de filas y el plan
 - Fecha de referencia («hoy» para el asistente): **2026-11-11**.
 - Tamaño de la base: **445 MB** (después de índices y mart).
 
-El mart se recalcula en Neon desde la muestra para que sus cifras coincidan con la tabla de hechos.
+---
 
 ## 4. Seguridad por diseño
 
 Tres capas independientes; si una falla, las otras contienen el daño:
 
-1. **Rol de solo lectura en Neon (`agent_ro`):** `default_transaction_read_only = on`, `statement_timeout = 15s` y límite de conexiones. La aplicación nunca usa el rol dueño.
-2. **`include_tables` en LangChain:** el agente solo ve las tablas de Gold.
-3. **Validador con `sqlglot`:** acepta una sola sentencia `SELECT` sobre el esquema `gold`, bloquea funciones de sistema y añade `LIMIT`.
-
-Prueba del rol (evidencia 2): con `agent_ro`, `SELECT` funciona y `DELETE` y `CREATE TABLE` fallan con `ReadOnlySqlTransaction`.
+1. **Rol de solo lectura en Neon (`agent_ro`):** `default_transaction_read_only = on`, `statement_timeout = 15s`, `CONNECTION LIMIT 8` ([sql/02_roles.sql](sql/02_roles.sql)). La aplicación nunca usa el rol dueño.
+2. **Aislamiento de esquema:** `GOLD_TABLES` es la única fuente de tablas visibles en `db.py`, `builder.py` y `safety.py`.
+3. **Validador AST con `sqlglot` (`safety.py`):** acepta una sola sentencia `SELECT`/`UNION`, exige esquema `gold` únicamente, soporta CTEs case-insensitive, bloquea funciones `pg_*`/`dblink`/`lo_*` y envuelve siempre con `LIMIT <= 1000`.
 
 ![Rol de solo lectura](docs/evidence/02-rol-solo-lectura.png)
 
-Los secretos viven en archivos ignorados por Git (`.env` y `.env.owner`). La cadena del rol dueño solo la usan los scripts de carga, nunca la aplicación.
+Los secretos viven en archivos ignorados por Git (`.env` en raíz solo con `DATABASE_URL_RO` y llaves de LLM; `.env.owner` separado solo para scripts de carga/embeddings).
 
-## 5. Estructura del repositorio
+---
 
+## 5. Contrato del stream NDJSON (`POST /ask`)
+
+`POST /ask` responde `application/x-ndjson` (`Cache-Control: no-cache`, `X-Accel-Buffering: no`) garantizando siempre `metrics` y `done` al final (incluso ante errores o `SIN_DATOS`):
+
+| `type` | `data` | Uso en UI |
+|---|---|---|
+| `question` | `{ text, cached }` | Confirmar pregunta y mostrar badge si salió de caché |
+| `context` | `{ cag_cached, rag_examples, rag_glossary }` | Panel plegable «Contexto usado» |
+| `step` | `{ name, args }` | Timeline de pasos del agente |
+| `sql_validation` | `{ status, raw_sql, safe_sql, error }` | Estado de validación `sqlglot` en vivo |
+| `tool_result` | `{ name, rows, preview }` | Vista previa del resultado |
+| `sql` | `{ raw, executed }` | Pestaña SQL + botón copiar |
+| `table` | `{ columns, rows, total_rows }` | Pestaña Tabla + exportar CSV |
+| `chart` | `{ spec, figure }` | Pestaña Gráfica (`plotly.js-basic-dist-min`) |
+| `analysis_delta` | `string` | Texto del análisis humanizado en streaming |
+| `answer` | `string` | Respuesta directa (`SIN_DATOS` o consultas sin tabla) |
+| `metrics` | `{ tokens_input, tokens_output, tokens_total, elapsed_ms, model, cached }` | Pie de respuesta y evaluación |
+| `error` | `{ code, message }` | Banner de error con botón reintentar |
+| `done` | `{}` | Desbloquear input |
+
+Endpoints adicionales: `POST /ask/sync`, `GET /health`, `DELETE /cache` (opcional `?question=...`), `GET /errors` (depuración local).
+
+---
+
+## 6. Presupuesto de tokens, ablación y comparativa multi-modelo
+
+### Optimización de tokens (Fase 2)
+
+| Componente | Antes | Después | Ahorro |
+|---|---:|---:|---:|
+| Esquema DDL (`7` tablas + `sample_rows=2` vs. 1 línea/tabla) | ~650 tok | ~190 tok | **-70 %** |
+| Reglas de negocio (`rules.md`) | ~340 tok | ~249 tok | **-27 %** |
+| Llamadas al LLM por pregunta (`4` tools → `1` tool `sql_db_query`) | 3–5 llamadas | 2 llamadas | **-50–60 %** |
+| **Total estimado por consulta SQL** | **~3.200–4.500 tok** | **~1.400–1.900 tok** | **~55 %** |
+
+### Capacidad orientativa en cupos gratuitos
+
+| Proveedor | Modelo | Cupo gratuito típico | Consultas/día aprox. (sin caché) | Rol en el sistema |
+|---|---|---|---:|---|
+| **Groq** | `groq:openai/gpt-oss-120b` | ~1.000 req/día (según TPM) | ~300–500 | Principal (baja latencia) |
+| **Google AI Studio (×2 keys)** | `google_genai:gemini-3.8-flash` | 20 req/día × 2 keys | ~15–20 | Respaldo automático 1 y 2 |
+| **Ollama local** | `ollama:qwen2.5:7b` / `llama3.1:8b` | Ilimitado (hardware local) | Ilimitado | Respaldo offline (`OLLAMA_MODEL`) |
+
+### Tabla de ablación (`eval/run_eval.py`)
+
+Ejecutar para generar los valores reales sobre las 20 preguntas (5 *held-out*) + 3 de seguridad:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m eval.run_eval --ablation baseline
+.\.venv\Scripts\python.exe -m eval.run_eval --ablation cag
+.\.venv\Scripts\python.exe -m eval.run_eval --ablation cag_rag
 ```
-backend/        API, agente, contexto, scripts y pruebas
-frontend/       Interfaz en React + TypeScript
-sql/            Esquema, roles y tabla de conocimiento (RAG)
-data/export/    Parquet exportado de Athena (no va a Git)
-docs/evidence/  Capturas de cada entrega
+
+| Configuración | Acierto total | Held-out (5) | Latencia prom (s) | Tokens prom |
+|---|---:|---:|---:|---:|
+| `baseline` (sin `valid_values` ni RAG) | *pendiente corrida en vivo* | *pendiente* | *pendiente* | *pendiente* |
+| `cag` (esquema compacto + `valid_values` + `rules.md`) | *pendiente corrida en vivo* | *pendiente* | *pendiente* | *pendiente* |
+| `cag_rag` (CAG + `rag.knowledge` pgvector 384d) | *pendiente corrida en vivo* | *pendiente* | *pendiente* | *pendiente* |
+
+### Comparativa multi-modelo (`--models`)
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m eval.run_eval --models groq:openai/gpt-oss-120b,google_genai:gemini-3.8-flash --ablation cag_rag
 ```
 
-## 6. Cómo correrlo
+Los resultados se guardan automáticamente en `backend/eval/last_run.csv` y `backend/eval/benchmark_summary.md`.
+
+---
+
+## 7. Estructura del repositorio
+
+```text
+lakehouse-ai-assistant/
+├── backend/
+│   ├── app/
+│   │   ├── main.py                  # FastAPI + CORS + lifespan (warmup_context) + routers
+│   │   ├── config.py                # .env raíz (fallback backend/.env) + rotación 2 keys + Ollama
+│   │   ├── db.py                    # Engine RO (prepare_threshold=None) + GOLD_TABLES
+│   │   ├── llm.py                   # init_chat_model + timeout + max_tokens + with_fallbacks
+│   │   ├── schemas.py               # AskRequest, Metrics, AskSyncResponse
+│   │   ├── cache.py                 # Caché LRU normalizado + replay NDJSON
+│   │   ├── charts.py                # ChartSpec + heurística + Plotly JSON liviano
+│   │   ├── analyst.py               # Resumen estadístico + streaming humanizado COP
+│   │   ├── pipeline.py              # Orquestador NDJSON paso a paso + métricas + caché + RAG
+│   │   ├── errors.py                # Registro en consola y buffer para GET /errors
+│   │   ├── routers/                 # health.py (/health, /errors) y ask.py (/ask, /ask/sync, /cache)
+│   │   ├── agent/                   # loader.py, safety.py, sql_agent.py y *.yaml (sql, chart, analyst)
+│   │   └── context/                 # builder.py (CAG cacheado), rules.md, retriever.py (RAG 384d)
+│   ├── rag/knowledge.yaml           # 25 ejemplos SQL + 7 términos de glosario (0 solapamiento eval)
+│   ├── eval/                        # questions.yaml (20 + 3 seguridad) y run_eval.py
+│   ├── scripts/                     # load_gold.py, test_readonly.py, maintain_embeddings.py
+│   ├── tests/                       # 95 pruebas unitarias offline + test_llm.py (@integration)
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/                        # Interfaz en React + Vite + TypeScript + Plotly basic
+├── sql/                             # 01_schema.sql, 02_roles.sql, 03_rag.sql
+├── docs/                            # architecture.svg, README.md y evidence/
+├── docker-compose.yml
+└── .env.example
+```
+
+---
+
+## 8. Cómo correrlo
 
 ### Requisitos
-Python 3.11 o superior, una base en Neon con la extensión `vector` y claves del LLM (Gemini o Groq).
+Python 3.11+, Neon Postgres con extensión `vector`, y al menos una API key (`GROQ_API_KEY` o `GOOGLE_API_KEY_1/2`, u Ollama local).
 
-### Configuración
-
+### 1. Configuración inicial
 ```bash
 git clone https://github.com/Daniela-jaimes/lakehouse-ai-assistant.git
 cd lakehouse-ai-assistant
-mkdir -p data/export          # Git ignora esta carpeta: pegar aquí el export
-cp .env.example .env          # completar con valores reales
+cp .env.example .env          # completar DATABASE_URL_RO y API keys (nunca subir a Git)
 ```
 
-### Cargar los datos (solo una vez, con el rol dueño)
-
-```bash
-# Git Bash
-set -a; source .env.owner; set +a
-python backend/scripts/load_gold.py
-```
-
+### 2. Cargar datos y embeddings (solo una vez, con `.env.owner`)
 ```powershell
-# PowerShell
-$env:DATABASE_URL_OWNER = '<cadena del rol dueño>'
+# 1) Ejecutar sql/01_schema.sql, sql/02_roles.sql y sql/03_rag.sql en SQL Editor de Neon
+# 2) Cargar Gold (requiere data/export/ y DATABASE_URL_OWNER):
 python backend/scripts/load_gold.py
+
+# 3) Sembrar o actualizar embeddings incrementalmente (lee .env.owner):
+python backend/scripts/maintain_embeddings.py --dry-run
+python backend/scripts/maintain_embeddings.py
 ```
 
-Después, en el SQL Editor de Neon: ejecutar `sql/01_schema.sql` (antes de la carga) y, tras la carga, los índices y el mart.
-
-### Levantar la API
-
-```bash
+### 3. Levantar la API localmente
+```powershell
 cd backend
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
+- Swagger: <http://localhost:8000/docs>
+- Prueba streaming NDJSON:
+  ```powershell
+  curl.exe -N -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d "{\"question\": \"Top 5 categorias por ventas\"}"
+  ```
 
-Swagger en <http://localhost:8000/docs> (`GET /health` y `POST /ask/sync`).
+### 4. Pruebas unitarias (offline, sin gastar cuota)
+```powershell
+cd backend
+pytest -q -m "not integration"
+```
 
-## 7. Evidencias de la entrega 1
+### 5. Docker Compose
+```bash
+docker compose up --build
+```
+
+---
+
+## 9. Evidencias
 
 | N.º | Evidencia | Archivo |
 |---|---|---|
-| 1 | Conteos en Neon, tamaño e integridad | `docs/evidence/01-neon-carga.png` |
+| 1 | Conteos en Neon, tamaño (445 MB) e integridad | `docs/evidence/01-neon-carga.png` |
 | 2 | Rol `agent_ro`: `SELECT` funciona, `DELETE` y `CREATE` fallan | `docs/evidence/02-rol-solo-lectura.png` |
 | 3 | `pytest` de `safety.py` | `docs/evidence/03-test-safety.png` |
 | 4 | Swagger: 5 categorías con mayores ventas | `docs/evidence/04-top-5-categorias.png` |
@@ -128,23 +233,22 @@ Swagger en <http://localhost:8000/docs> (`GET /health` y `POST /ask/sync`).
 
 Detalle de cada captura en [docs/README.md](docs/README.md).
 
-## 8. Errores frecuentes
+---
+
+## 10. Errores frecuentes
 
 | Síntoma | Causa y solución |
 |---|---|
-| `KeyError: 'DATABASE_URL_OWNER'` | La variable no está asignada en esa terminal. |
-| La carga termina sin imprimir nada | Falta el bloque `if __name__ == '__main__'` o el archivo no se guardó. |
-| `export` no se reconoce | Estás en PowerShell: usar `$env:NOMBRE = '...'`. |
-| `relation already exists` al crear el mart | Hacer antes `DROP TABLE gold.agg_sales_dept_age_quarter;`. |
-| `permission denied for schema` | Faltó `GRANT USAGE` al rol `agent_ro`. |
+| `KeyError: 'DATABASE_URL_OWNER'` | Falta cargar `.env.owner` o definir `$env:DATABASE_URL_OWNER`. |
+| `can't parse JSON` en Swagger al probar `POST /ask` | Normal: `/ask` devuelve NDJSON línea por línea. Probar con `curl.exe -N` o el frontend. |
+| `429 RESOURCE_EXHAUSTED` en Gemini | Se agotó la cuota diaria gratuita (20 req/key); usar Groq como principal o cambiar `ACTIVE_GOOGLE_KEY=2`. |
+| `pytest` falla al copiar `.venv` desde otro PC | Nunca copiar `.venv/`; recrear localmente con `python -m venv .venv && pip install -r requirements.txt`. |
+| `permission denied for schema` | Ejecutar `GRANT USAGE` y `GRANT SELECT` de `sql/02_roles.sql`. |
 
-## 9. Equipo
+---
 
-- **Persona A:** datos e IA (exportación, agente, seguridad, RAG, streaming).
-- **Persona B:** producto y calidad (repositorio, Neon, evaluación, frontend, README).
+## 11. Equipo y limitaciones
 
-## 10. Limitaciones
-
-- Los datos son una muestra del 20 %: los totales no coinciden con los del Lakehouse completo.
-- La fecha de referencia es el 2026-11-11, por lo que «este mes» cubre solo 11 días.
-- El plan gratuito de Neon apaga el cómputo tras 5 minutos sin uso; la primera consulta puede tardar más.
+- **Persona A:** datos e IA (exportación, agente YAML, seguridad `sqlglot`, RAG, streaming NDJSON, fallbacks).
+- **Persona B:** producto y calidad (repositorio, Neon, evaluación, frontend React, README y evidencias).
+- **Limitaciones:** muestra del 20 % (~1/5 de totales reales), fecha de corte `2026-11-11` («este mes» cubre 11 días) y *cold start* de Neon tras 5 min de inactividad.

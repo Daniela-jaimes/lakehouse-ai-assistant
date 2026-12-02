@@ -37,7 +37,7 @@ def test_google_key_rotation_and_default_model():
         google_api_key_2='key-two',
     )
 
-    assert s1.llm_model == 'google_genai:gemini-2.5-flash'
+    assert s1.llm_model == 'groq:openai/gpt-oss-120b'
     assert s1.google_api_key == 'key-one'
     assert s2.google_api_key == 'key-two'
 

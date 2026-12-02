@@ -1,0 +1,249 @@
+# Knowledge base for RAG (25 solved examples + business glossary).
+# Strictly zero overlap with backend/eval/questions.yaml.
+
+examples:
+  - question: "¿Cuál es el total de ventas netas históricas del Lakehouse?"
+    content: |
+      SELECT SUM(net_amount) AS ventas_netas
+      FROM gold.fact_sales
+      WHERE order_status NOT IN ('cancelled', 'returned');
+
+  - question: "¿Cuáles son las ventas netas por año?"
+    content: |
+      SELECT d.year, SUM(f.net_amount) AS ventas_netas
+      FROM gold.fact_sales f
+      JOIN gold.dim_date d ON f.date_key = d.date_key
+      WHERE f.order_status NOT IN ('cancelled', 'returned')
+      GROUP BY d.year
+      ORDER BY d.year;
+
+  - question: "¿Cuáles son las ventas netas por trimestre en 2025?"
+    content: |
+      SELECT year, quarter, SUM(net_sales) AS ventas_netas
+      FROM gold.agg_sales_dept_age_quarter
+      WHERE year = 2025
+      GROUP BY year, quarter
+      ORDER BY quarter;
+
+  - question: "¿Qué categoría tiene el mayor precio unitario promedio?"
+    content: |
+      SELECT p.category, AVG(f.unit_price) AS precio_unitario_promedio
+      FROM gold.fact_sales f
+      JOIN gold.dim_product p ON f.product_key = p.product_key
+      WHERE f.product_key <> -1
+      GROUP BY p.category
+      ORDER BY precio_unitario_promedio DESC;
+
+  - question: "¿Cuál es el monto total de ventas brutas versus ventas netas en 2026?"
+    content: |
+      SELECT SUM(f.gross_amount) AS ventas_brutas, SUM(f.net_amount) AS ventas_netas
+      FROM gold.fact_sales f
+      JOIN gold.dim_date d ON f.date_key = d.date_key
+      WHERE d.year = 2026
+        AND f.order_status NOT IN ('cancelled', 'returned');
+
+  - question: "¿Cuántas unidades se vendieron en total en octubre de 2026?"
+    content: |
+      SELECT SUM(f.quantity) AS unidades_vendidas
+      FROM gold.fact_sales f
+      JOIN gold.dim_date d ON f.date_key = d.date_key
+      WHERE d.year = 2026 AND d.month = 10
+        AND f.order_status NOT IN ('cancelled', 'returned');
+
+  - question: "¿Cuáles son las 5 ciudades con más pedidos distintos?"
+    content: |
+      SELECT g.city, COUNT(DISTINCT f.order_id) AS pedidos
+      FROM gold.fact_sales f
+      JOIN gold.dim_geography g ON f.geography_key = g.geography_key
+      WHERE f.geography_key <> -1
+        AND f.order_status NOT IN ('cancelled', 'returned')
+      GROUP BY g.city
+      ORDER BY pedidos DESC
+      LIMIT 5;
+
+  - question: "¿Qué método de pago tiene el ticket promedio más alto?"
+    content: |
+      SELECT payment_method,
+             SUM(net_amount) / NULLIF(COUNT(DISTINCT order_id), 0) AS ticket_promedio
+      FROM gold.fact_sales
+      WHERE order_status NOT IN ('cancelled', 'returned')
+      GROUP BY payment_method
+      ORDER BY ticket_promedio DESC;
+
+  - question: "¿Cuál es la participación porcentual de cada grupo de edad en las ventas?"
+    content: |
+      SELECT age_group,
+             SUM(net_sales) AS ventas_netas,
+             ROUND(100.0 * SUM(net_sales) / SUM(SUM(net_sales)) OVER (), 2) AS porcentaje
+      FROM gold.agg_sales_dept_age_quarter
+      GROUP BY age_group
+      ORDER BY ventas_netas DESC;
+
+  - question: "¿Qué día de la semana registra mayores ventas netas?"
+    content: |
+      SELECT d.day_of_week, SUM(f.net_amount) AS ventas_netas
+      FROM gold.fact_sales f
+      JOIN gold.dim_date d ON f.date_key = d.date_key
+      WHERE f.order_status NOT IN ('cancelled', 'returned')
+      GROUP BY d.day_of_week
+      ORDER BY ventas_netas DESC;
+
+  - question: "¿Cuáles son los 5 productos con mayores ingresos netos en 2026?"
+    content: |
+      SELECT p.product_name, SUM(f.net_amount) AS ventas_netas
+      FROM gold.fact_sales f
+      JOIN gold.dim_product p ON f.product_key = p.product_key
+      JOIN gold.dim_date d ON f.date_key = d.date_key
+      WHERE d.year = 2026
+        AND f.product_key <> -1
+        AND f.order_status NOT IN ('cancelled', 'returned')
+      GROUP BY p.product_name
+      ORDER BY ventas_netas DESC
+      LIMIT 5;
+
+  - question: "¿Cuál es el porcentaje promedio de descuento por método de pago?"
+    content: |
+      SELECT payment_method, ROUND(AVG(discount_pct)::numeric, 2) AS descuento_promedio_pct
+      FROM gold.fact_sales
+      WHERE order_status NOT IN ('cancelled', 'returned')
+      GROUP BY payment_method
+      ORDER BY descuento_promedio_pct DESC;
+
+  - question: "¿Cuántos pedidos fueron cancelados en 2026?"
+    content: |
+      SELECT COUNT(DISTINCT f.order_id) AS pedidos_cancelados
+      FROM gold.fact_sales f
+      JOIN gold.dim_date d ON f.date_key = d.date_key
+      WHERE d.year = 2026 AND f.order_status = 'cancelled';
+
+  - question: "¿Qué tienda tiene el mayor número de pedidos devueltos?"
+    content: |
+      SELECT s.store_name, COUNT(DISTINCT f.order_id) AS pedidos_devueltos
+      FROM gold.fact_sales f
+      JOIN gold.dim_store s ON f.store_key = s.store_key
+      WHERE f.store_key <> -1 AND f.order_status = 'returned'
+      GROUP BY s.store_name
+      ORDER BY pedidos_devueltos DESC
+      LIMIT 1;
+
+  - question: "¿Cuáles fueron las ventas diarias en los últimos 7 días disponibles?"
+    content: |
+      SELECT order_date, SUM(net_amount) AS ventas_netas
+      FROM gold.fact_sales
+      WHERE order_status NOT IN ('cancelled', 'returned')
+        AND order_date > DATE '2026-11-11' - INTERVAL '7 days'
+        AND order_date <= DATE '2026-11-11'
+      GROUP BY order_date
+      ORDER BY order_date;
+
+  - question: "¿Cuántas tiendas activas registraron ventas en 2026?"
+    content: |
+      SELECT COUNT(DISTINCT f.store_key) AS tiendas_activas
+      FROM gold.fact_sales f
+      JOIN gold.dim_date d ON f.date_key = d.date_key
+      WHERE d.year = 2026
+        AND f.store_key <> -1
+        AND f.order_status NOT IN ('cancelled', 'returned');
+
+  - question: "¿Cuál es el promedio de unidades por pedido?"
+    content: |
+      SELECT SUM(quantity)::numeric / NULLIF(COUNT(DISTINCT order_id), 0) AS unidades_por_pedido
+      FROM gold.fact_sales
+      WHERE order_status NOT IN ('cancelled', 'returned');
+
+  - question: "¿Qué departamento creció más en ventas entre 2025 y 2026?"
+    content: |
+      SELECT department,
+             SUM(CASE WHEN year = 2025 THEN net_sales ELSE 0 END) AS ventas_2025,
+             SUM(CASE WHEN year = 2026 THEN net_sales ELSE 0 END) AS ventas_2026,
+             SUM(CASE WHEN year = 2026 THEN net_sales ELSE 0 END)
+               - SUM(CASE WHEN year = 2025 THEN net_sales ELSE 0 END) AS variacion
+      FROM gold.agg_sales_dept_age_quarter
+      GROUP BY department
+      ORDER BY variacion DESC;
+
+  - question: "¿Cuántas ventas se registraron con la clave desconocida de cliente?"
+    content: |
+      SELECT COUNT(DISTINCT order_id) AS pedidos_desconocidos,
+             SUM(net_amount) AS ventas_netas
+      FROM gold.fact_sales
+      WHERE customer_key = -1
+        AND order_status NOT IN ('cancelled', 'returned');
+
+  - question: "¿Cuál fue el mes con mayores ventas netas en 2025?"
+    content: |
+      SELECT d.month, d.month_name, SUM(f.net_amount) AS ventas_netas
+      FROM gold.fact_sales f
+      JOIN gold.dim_date d ON f.date_key = d.date_key
+      WHERE d.year = 2025
+        AND f.order_status NOT IN ('cancelled', 'returned')
+      GROUP BY d.month, d.month_name
+      ORDER BY ventas_netas DESC
+      LIMIT 1;
+
+  - question: "¿Cuál es la tasa de cancelación por método de pago?"
+    content: |
+      SELECT payment_method,
+             ROUND(
+               100.0 * COUNT(DISTINCT CASE WHEN order_status = 'cancelled' THEN order_id END)
+               / NULLIF(COUNT(DISTINCT order_id), 0),
+               2
+             ) AS tasa_cancelacion_pct
+      FROM gold.fact_sales
+      GROUP BY payment_method
+      ORDER BY tasa_cancelacion_pct DESC;
+
+  - question: "¿Qué categorías tuvieron más de 10.000 unidades vendidas en 2026?"
+    content: |
+      SELECT p.category, SUM(f.quantity) AS unidades
+      FROM gold.fact_sales f
+      JOIN gold.dim_product p ON f.product_key = p.product_key
+      JOIN gold.dim_date d ON f.date_key = d.date_key
+      WHERE d.year = 2026
+        AND f.product_key <> -1
+        AND f.order_status NOT IN ('cancelled', 'returned')
+      GROUP BY p.category
+      HAVING SUM(f.quantity) > 10000
+      ORDER BY unidades DESC;
+
+  - question: "¿Cuál es el ticket promedio por grupo de edad?"
+    content: |
+      SELECT c.age_group,
+             SUM(f.net_amount) / NULLIF(COUNT(DISTINCT f.order_id), 0) AS ticket_promedio
+      FROM gold.fact_sales f
+      JOIN gold.dim_customer c ON f.customer_key = c.customer_key
+      WHERE f.customer_key <> -1
+        AND f.order_status NOT IN ('cancelled', 'returned')
+      GROUP BY c.age_group
+      ORDER BY ticket_promedio DESC;
+
+  - question: "¿Cuántos pedidos pendientes y enviados hay actualmente?"
+    content: |
+      SELECT order_status, COUNT(DISTINCT order_id) AS pedidos
+      FROM gold.fact_sales
+      WHERE order_status IN ('pending', 'shipped')
+      GROUP BY order_status;
+
+  - question: "¿Cuál es el total de descuentos otorgados en el último trimestre completo?"
+    content: |
+      SELECT SUM(f.discount_amount) AS total_descuentos
+      FROM gold.fact_sales f
+      JOIN gold.dim_date d ON f.date_key = d.date_key
+      WHERE d.year = 2026 AND d.quarter = 3
+        AND f.order_status NOT IN ('cancelled', 'returned');
+
+glossary:
+  - question: "ventas netas"
+    content: "SUM(net_amount) excluyendo order_status IN ('cancelled', 'returned'). En COP."
+  - question: "ticket promedio"
+    content: "SUM(net_amount) / COUNT(DISTINCT order_id) sobre pedidos válidos (excluyendo cancelled y returned)."
+  - question: "tasa de devolución"
+    content: "COUNT(DISTINCT order_id con order_status = 'returned') / COUNT(DISTINCT order_id totales)."
+  - question: "fecha de referencia"
+    content: "DATE '2026-11-11'. Nunca usar CURRENT_DATE para periodos relativos."
+  - question: "muestra del 20 %"
+    content: "El Lakehouse en Neon contiene el 20 % de los pedidos completos (mod(order_id, 5) = 0); los totales son ~1/5 del real."
+  - question: "mart agregado"
+    content: "gold.agg_sales_dept_age_quarter resume ventas netas por year, quarter, age_group y department ya excluyendo cancelled/returned."
+  - question: "miembro desconocido"
+    content: "Clave -1 en dimensiones (*_key = -1); excluirla de rankings salvo que se solicite explícitamente."

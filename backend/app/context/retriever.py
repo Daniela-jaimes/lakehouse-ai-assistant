@@ -33,6 +33,11 @@ def retrieve(question: str, kind: str, k: int):
 
 
 def rag_context(question: str) -> str:
+    text_out, _, _ = rag_context_with_counts(question)
+    return text_out
+
+
+def rag_context_with_counts(question: str) -> tuple[str, int, int]:
     examples = retrieve(question, 'example', 3)
     terms = retrieve(question, 'glossary', 2)
     lines = []
@@ -42,4 +47,19 @@ def rag_context(question: str) -> str:
     if terms:
         lines.append('## Glossary')
         lines += [f'- {term}: {meaning}' for term, meaning in terms]
-    return '\n'.join(lines)
+    return '\n'.join(lines), len(examples), len(terms)
+
+
+def safe_rag_context(question: str) -> tuple[str, int, int]:
+    """Return RAG context if rag.knowledge has rows; skip ONNX load when empty or unavailable."""
+    try:
+        with engine.connect() as conn:
+            has_rows = conn.execute(
+                text('SELECT EXISTS (SELECT 1 FROM rag.knowledge LIMIT 1)')
+            ).scalar()
+        if not has_rows:
+            return '', 0, 0
+        ctx, n_ex, n_gl = rag_context_with_counts(question)
+        return (f'\n{ctx}' if ctx else ''), n_ex, n_gl
+    except Exception:
+        return '', 0, 0

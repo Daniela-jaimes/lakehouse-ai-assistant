@@ -3,7 +3,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from app.db import engine, get_db
+from app.db import GOLD_TABLES, engine
 
 CATEGORICAL = [
     ('dim_product', 'category'),
@@ -34,7 +34,29 @@ def valid_values() -> str:
 
 @lru_cache(maxsize=1)
 def schema_info() -> str:
-    return get_db().get_table_info()
+    """Build compact one-line-per-table DDL from information_schema (cached once)."""
+    query = text(
+        "SELECT table_name, column_name, data_type "
+        "FROM information_schema.columns "
+        "WHERE table_schema = 'gold' "
+        "ORDER BY table_name, ordinal_position"
+    )
+    cols_by_table: dict[str, list[str]] = {t: [] for t in GOLD_TABLES}
+    with engine.connect() as conn:
+        for table_name, column_name, data_type in conn.execute(query).all():
+            if table_name in cols_by_table:
+                cols_by_table[table_name].append(f'{column_name} {data_type}')
+    return '\n'.join(
+        f'gold.{table}({", ".join(cols)})'
+        for table, cols in cols_by_table.items()
+        if cols
+    )
+
+
+def warmup_context() -> None:
+    """Preload schema and valid values once at startup."""
+    schema_info()
+    valid_values()
 
 
 def clear_context_cache() -> None:

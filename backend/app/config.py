@@ -25,8 +25,9 @@ class Settings(BaseSettings):
 
     database_url_ro: str
 
-    llm_model: str = 'google_genai:gemini-2.5-flash'
+    llm_model: str = 'groq:openai/gpt-oss-120b'
     llm_rpm: float = 8
+    llm_timeout: float = 15.0
     max_rows: int = 1000
 
     # Configuración de rotación de API Keys
@@ -34,8 +35,9 @@ class Settings(BaseSettings):
     google_api_key_1: str = ''
     google_api_key_2: str = ''
 
-    # API Key de Groq
+    # API Key de Groq y modelo local opcional de Ollama (ej. ollama:qwen2.5:7b)
     groq_api_key: str = ''
+    ollama_model: str = ''
 
     @property
     def google_api_key(self) -> str:

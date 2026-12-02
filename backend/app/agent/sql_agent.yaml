@@ -3,10 +3,11 @@ name: sql_agent
 description: Answers business questions about the Gold model with read-only SQL.
 
 llm:
-  model: google_genai:gemini-2.5-flash   # LLM_MODEL in .env overrides this value
+  model: ${LLM_MODEL:groq:openai/gpt-oss-120b}
   temperature: 0
-  max_tokens: 1024        # maximum OUTPUT tokens per model call
-  fallback_model: null    # e.g. groq:openai/gpt-oss-120b (enable only after testing it)
+  max_tokens: 1024                         # maximum OUTPUT tokens per model call
+  timeout: 15                              # seconds before failing over to fallback_model
+  fallback_model: google_genai:gemini-3.8-flash  # respaldo automático ante 429/503/timeout
 
 database:
   schema: gold
@@ -29,10 +30,7 @@ context:
     - fact_sales.order_status
     - fact_sales.payment_method
 
-tools:                    # remove one to save tokens, e.g. sql_db_query_checker
-  - sql_db_list_tables
-  - sql_db_schema
-  - sql_db_query_checker
+tools:                    # schema + rules are already in the prompt; sqlglot validates SQL locally
   - sql_db_query
 
 recursion_limit: 12       # maximum agent steps per question
