@@ -2,7 +2,7 @@
 
 Proyecto final de **Bases de Datos II**. Un asistente que responde preguntas de negocio en español sobre la capa **Gold** del Lakehouse: genera `SELECT` validados con `sqlglot`, los ejecuta en Neon con un rol de solo lectura, selecciona una gráfica Plotly y transmite el análisis paso a paso en streaming NDJSON.
 
-> **Estado:** Backend completo (Fases 0 a 7) con 95 pruebas unitarias pasando. Pendiente para cierre final: interfaz `frontend/` en React + corrida en vivo de `eval/run_eval.py` para llenar las tablas de ablación y benchmark.
+> **Estado:** Backend completo (Fases 0 a 7) con **96 pruebas unitarias pasando**, RAG sembrado en Neon (`32` ítems, 384d) y ablación/benchmark multi-modelo ejecutados en vivo (**23/23 · 100 %** en `cag_rag`). Pendiente para cierre final: interfaz `frontend/` en React, servicio `frontend` en `docker-compose.yml` y capturas finales `07`–`15`.
 
 ---
 
@@ -121,16 +121,27 @@ cd backend
 
 | Configuración | Acierto total | Held-out (5) | Latencia prom (s) | Tokens prom |
 |---|---:|---:|---:|---:|
-| `baseline` (sin `valid_values` ni RAG) | *pendiente corrida en vivo* | *pendiente* | *pendiente* | *pendiente* |
-| `cag` (esquema compacto + `valid_values` + `rules.md`) | *pendiente corrida en vivo* | *pendiente* | *pendiente* | *pendiente* |
-| `cag_rag` (CAG + `rag.knowledge` pgvector 384d) | *pendiente corrida en vivo* | *pendiente* | *pendiente* | *pendiente* |
+| `baseline` (sin `valid_values` ni RAG) | 95.7 % (22/23) | 100.0 % (5/5) | 15.25 | 1.957 *(in 1.731 / out 226)* |
+| `cag` (esquema compacto + `valid_values` + `rules.md`) | 95.7 % (22/23) | 100.0 % (5/5) | 14.66 | 2.142 *(in 1.919 / out 223)* |
+| `cag_rag` (CAG + `rag.knowledge` pgvector 384d) | **100.0 % (23/23)** | **100.0 % (5/5)** | **14.81** | **2.724** *(in 2.512 / out 213)* |
 
-### Comparativa multi-modelo (`--models`)
+> **Análisis de fallos (ablación):** en `baseline` y `cag` falló únicamente `q13` (*ticket promedio general*), porque el agente consultó el mart agregado `agg_sales_dept_age_quarter` en lugar de calcular `SUM(net_amount) / COUNT(DISTINCT order_id)` sobre `fact_sales` (además, en `baseline` `q06` requirió un reintento por error SQL en `TO_CHAR`). Al activar `cag_rag`, el glosario y los ejemplos recuperados de `rag.knowledge` corrigieron `q13` llevando el acierto a **23/23 (100.0 %)**, con **3/3** en seguridad y **5/5** en *held-out*.
+
+### Comparativa multi-modelo (`--models`, `cag_rag`, `--limit 10`)
 
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m eval.run_eval --models groq:openai/gpt-oss-120b,google_genai:gemini-3.8-flash --ablation cag_rag
+.\.venv\Scripts\python.exe -m eval.run_eval --models groq:openai/gpt-oss-120b,groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-20b,google_genai:gemini-3.8-flash --ablation cag_rag --limit 10
 ```
+
+| Modelo | Proveedor | Ablación | Acierto | Held-out | Latencia prom (s) | Tokens prom |
+|---|---|---|---:|---:|---:|---:|
+| `groq:openai/gpt-oss-120b` | Groq (principal) | `cag_rag` | **100.0 % (10/10)** | **100.0 %** | **15.85** | **3.008** |
+| `groq:qwen/qwen3.8-27b` | Groq (Alibaba Qwen) | `cag_rag` | 100.0 % (10/10) | 100.0 % | 17.35 | 3.644 |
+| `groq:openai/gpt-oss-20b` | Groq (modelo liviano) | `cag_rag` | 90.0 % (9/10) | 50.0 % | 15.77 | 3.002 |
+| `google_genai:gemini-3.8-flash` | Google AI Studio | `cag_rag` | 100.0 % (10/10) | 100.0 % | 45.11\* | 3.774 |
+
+\* Durante la corrida, `gemini-3.8-flash` alcanzó picos `503 UNAVAILABLE` y su límite diario gratuito de `20 req/día` (`429 RESOURCE_EXHAUSTED`); la cadena `with_fallbacks` rotó automáticamente al respaldo manteniendo **10/10** a costa de mayor latencia (`45.11 s`). Con ~2.724 tokens promedio en `cag_rag` (~213 de salida, muy por debajo del tope de 1.024) y `LLM_RPM=8`, `groq:openai/gpt-oss-120b` ofrece el mejor equilibrio entre precisión, velocidad y consumo de tokens.
 
 Los resultados se guardan automáticamente en `backend/eval/last_run.csv` y `backend/eval/benchmark_summary.md`.
 

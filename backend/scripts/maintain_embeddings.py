@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import re
+import sys
 import unicodedata
 
 from dotenv import load_dotenv
@@ -13,6 +14,8 @@ import yaml
 
 EXPECTED_DIM = 384
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
 REPO_ROOT = BACKEND_DIR.parent
 DEFAULT_KNOWLEDGE = BACKEND_DIR / 'rag' / 'knowledge.yaml'
 DEFAULT_EVAL = BACKEND_DIR / 'eval' / 'questions.yaml'
