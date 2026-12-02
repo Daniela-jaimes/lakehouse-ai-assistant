@@ -299,6 +299,6 @@ Detalle de cada captura en [docs/README.md](docs/README.md).
 
 ## 11. Equipo y limitaciones
 
-- **Persona A:** datos e IA (exportación, agente YAML, seguridad `sqlglot`, RAG, streaming NDJSON, fallbacks).
-- **Persona B:** producto y calidad (repositorio, Neon, evaluación, frontend React, README y evidencias).
+- **Rubén Cifuentes:** datos e IA (agente SQL, FastAPI, rotación de llaves y fallbacks, RAG en Neon, evaluación y benchmark multi-modelo).
+- **Lizeth Jaimes:** arquitectura, producto y calidad (repositorio, esquema y carga en Neon, seguridad `sqlglot` y rol `agent_ro`, streaming NDJSON, frontend React + Plotly, Docker Compose, documentación y evidencias).
 - **Limitaciones:** muestra del 20 % (~1/5 de totales reales), fecha de corte `2026-11-11` («este mes» cubre 11 días) y *cold start* de Neon tras 5 min de inactividad.
