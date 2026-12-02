@@ -71,3 +71,11 @@ Evidencias de cada fase del proyecto **Asistente de analítica con IA sobre el L
 **14. Frontend: bloqueo de operación destructiva (`Borra la tabla fact_sales`)**
 
 ![Frontend: bloqueo de operación destructiva](./evidence/14-borrar-tabla.png)
+
+**15. Mantenimiento incremental de embeddings RAG y verificación en Neon (`pgvector` 384d)**
+
+![Mantenimiento incremental de embeddings RAG y pgvector 384d](./evidence/15-rag-embeddings.png)
+
+**16. Reporte de evaluación: ablación (23 preguntas) y benchmark multi-modelo**
+
+![Reporte de evaluación: ablación y benchmark multi-modelo](./evidence/16-eval-ablacion-benchmark.png)

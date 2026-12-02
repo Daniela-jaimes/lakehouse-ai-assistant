@@ -2,7 +2,7 @@
 
 Proyecto final de **Bases de Datos II**. Un asistente que responde preguntas de negocio en español sobre la capa **Gold** del Lakehouse: genera `SELECT` validados con `sqlglot`, los ejecuta en Neon con un rol de solo lectura, selecciona una gráfica Plotly y transmite el análisis paso a paso en streaming NDJSON.
 
-> **Estado:** Proyecto completo listo para entrega — backend (Fases 0 a 7, **96 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación y benchmark multi-modelo en vivo con **23/23 · 100 %** en `cag_rag`), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, **8 pruebas unitarias pasando**, ver [frontend/README.md](frontend/README.md)), `docker-compose.yml` con ambos servicios y evidencias `01`–`14`.
+> **Estado:** Proyecto completo listo para entrega — backend (Fases 0 a 7, **96 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación y benchmark multi-modelo en vivo con **23/23 · 100 %** en `cag_rag`), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, **8 pruebas unitarias pasando**, ver [frontend/README.md](frontend/README.md)), `docker-compose.yml` con ambos servicios y evidencias `01`–`16`.
 
 ---
 
@@ -279,6 +279,8 @@ Levanta `backend` en `http://localhost:8000` y `frontend` (Nginx) en `http://loc
 | 12 | Frontend: diagrama animado de 3 capas y traza técnica | `docs/evidence/12-frontend.png` |
 | 13 | Frontend: KPIs, gráfica interactiva y Hallazgos en COP | `docs/evidence/13-graficas-front.png` |
 | 14 | Frontend: bloqueo de «Borra la tabla fact_sales» | `docs/evidence/14-borrar-tabla.png` |
+| 15 | Mantenimiento de embeddings RAG (`pgvector` 384d, 32 ítems) | `docs/evidence/15-rag-embeddings.png` |
+| 16 | Evaluación: ablación (23 preg.) y benchmark multi-modelo | `docs/evidence/16-eval-ablacion-benchmark.png` |
 
 Detalle de cada captura en [docs/README.md](docs/README.md).
 
@@ -299,6 +301,11 @@ Detalle de cada captura en [docs/README.md](docs/README.md).
 
 ## 11. Equipo y limitaciones
 
+<<<<<<< HEAD
 - **Rubén Cifuentes:** datos e IA (agente SQL, FastAPI, rotación de llaves y fallbacks, RAG en Neon, evaluación y benchmark multi-modelo).
 - **Lizeth Jaimes:** arquitectura, producto y calidad (repositorio, esquema y carga en Neon, seguridad `sqlglot` y rol `agent_ro`, streaming NDJSON, frontend React + Plotly, Docker Compose, documentación y evidencias).
+=======
+- **Ruben (Parte A):** datos e IA (exportación, agente YAML, seguridad `sqlglot`, RAG `pgvector`, streaming NDJSON, ablación, benchmark multi-modelo y fallbacks).
+- **Daniela (Parte B):** producto y calidad (repositorio, Neon, frontend React + Vite + Plotly, Docker Compose, documentación y evidencias).
+>>>>>>> df94526 (chore(docker,docs): harden nginx timeout, pre-cache fastembed in Dockerfile and add RAG/eval evidence)
 - **Limitaciones:** muestra del 20 % (~1/5 de totales reales), fecha de corte `2026-11-11` («este mes» cubre 11 días) y *cold start* de Neon tras 5 min de inactividad.
