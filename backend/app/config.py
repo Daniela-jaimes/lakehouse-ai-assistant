@@ -5,6 +5,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 def resolve_env_file(base_dir: Path | None = None) -> Path:
     """Prefer root .env and fall back to backend/.env."""
     backend_dir = base_dir or Path(__file__).resolve().parents[1]
@@ -35,8 +36,10 @@ class Settings(BaseSettings):
     google_api_key_1: str = ''
     google_api_key_2: str = ''
 
-    # API Key de Groq y modelo local opcional de Ollama (ej. ollama:qwen2.5:7b)
-    groq_api_key: str = ''
+    # Rotación de API Keys de Groq y modelo local opcional de Ollama (ej. ollama:qwen2.5:7b)
+    active_groq_key: int = 1
+    groq_api_key_1: str = ''
+    groq_api_key_2: str = ''
     ollama_model: str = ''
 
     @property
@@ -46,6 +49,19 @@ class Settings(BaseSettings):
             if self.active_google_key == 1
             else self.google_api_key_2
         )
+
+    @property
+    def groq_api_key(self) -> str:
+        if self.active_groq_key == 1:
+            return self.groq_api_key_1 or self.groq_api_key_2
+        return self.groq_api_key_2 or self.groq_api_key_1
+
+    @groq_api_key.setter
+    def groq_api_key(self, value: str) -> None:
+        if self.active_groq_key == 1:
+            self.groq_api_key_1 = value
+        else:
+            self.groq_api_key_2 = value
 
 
 settings = Settings()

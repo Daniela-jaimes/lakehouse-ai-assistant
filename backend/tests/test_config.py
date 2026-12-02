@@ -42,7 +42,36 @@ def test_google_key_rotation_and_default_model():
     assert s2.google_api_key == 'key-two'
 
 
+def test_groq_key_rotation_and_fallback():
+    s1 = Settings(
+        _env_file=None,
+        database_url_ro='postgresql+psycopg://u:p@h/db',
+        active_groq_key=1,
+        groq_api_key_1='gsk_one',
+        groq_api_key_2='gsk_two',
+    )
+    s2 = Settings(
+        _env_file=None,
+        database_url_ro='postgresql+psycopg://u:p@h/db',
+        active_groq_key=2,
+        groq_api_key_1='gsk_one',
+        groq_api_key_2='gsk_two',
+    )
+    s_fallback = Settings(
+        _env_file=None,
+        database_url_ro='postgresql+psycopg://u:p@h/db',
+        active_groq_key=2,
+        groq_api_key_1='gsk_one',
+        groq_api_key_2='',
+    )
+
+    assert s1.groq_api_key == 'gsk_one'
+    assert s2.groq_api_key == 'gsk_two'
+    assert s_fallback.groq_api_key == 'gsk_one'
+
+
 def test_active_env_loads_ro_url_and_provider_key():
     assert settings.database_url_ro.startswith('postgresql+psycopg://')
     assert settings.active_google_key in (1, 2)
+    assert settings.active_groq_key in (1, 2)
     assert settings.google_api_key or settings.groq_api_key
