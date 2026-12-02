@@ -1,0 +1,55 @@
+# Agent definition. To change the agent behaviour, edit this file (no Python changes needed).
+name: sql_agent
+description: Answers business questions about the Gold model with read-only SQL.
+
+llm:
+  model: google_genai:gemini-2.5-flash   # LLM_MODEL in .env overrides this value
+  temperature: 0
+  max_tokens: 1024        # maximum OUTPUT tokens per model call
+  fallback_model: null    # e.g. groq:openai/gpt-oss-120b (enable only after testing it)
+
+database:
+  schema: gold
+  sample_rows: 0          # 0 saves ~600-900 tokens/call (valid_values covers categories)
+  tables:
+    - fact_sales
+    - dim_date
+    - dim_customer
+    - dim_product
+    - dim_store
+    - dim_geography
+    - agg_sales_dept_age_quarter
+
+context:
+  rules_file: rules.md    # lives in app/context/
+  categorical:            # columns whose valid values are injected into the prompt
+    - dim_product.category
+    - dim_geography.department
+    - dim_customer.age_group
+    - fact_sales.order_status
+    - fact_sales.payment_method
+
+tools:                    # remove one to save tokens, e.g. sql_db_query_checker
+  - sql_db_list_tables
+  - sql_db_schema
+  - sql_db_query_checker
+  - sql_db_query
+
+recursion_limit: 12       # maximum agent steps per question
+
+# Placeholders: {schema} {valid_values} {rules} {extra}
+system_prompt: |
+  You are a senior data analyst. Answer in Spanish using ONLY the Gold model (PostgreSQL).
+  Never invent tables or columns. Write ONE read-only SELECT, run it with sql_db_query and answer with the exact figures returned.
+  If the model cannot answer (personal data, costs, margins), start the reply with SIN_DATOS: and explain why.
+  Never write INSERT/UPDATE/DELETE/DDL.
+
+  ## Schema
+  {schema}
+
+  ## Valid values
+  {valid_values}
+
+  ## Business rules
+  {rules}
+  {extra}

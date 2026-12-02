@@ -5,19 +5,27 @@ from pathlib import Path
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ENV_FILE = Path(__file__).resolve().parents[1] / '.env'
-load_dotenv(ENV_FILE)
+def resolve_env_file(base_dir: Path | None = None) -> Path:
+    """Prefer root .env and fall back to backend/.env."""
+    backend_dir = base_dir or Path(__file__).resolve().parents[1]
+    root_env = backend_dir.parent / '.env'
+    return root_env if root_env.exists() else backend_dir / '.env'
+
+
+ENV_FILE = resolve_env_file()
+if ENV_FILE.exists():
+    load_dotenv(ENV_FILE)
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
-        extra='ignore'
+        extra='ignore',
     )
 
     database_url_ro: str
 
-    llm_model: str = 'google_genai:gemini-3.5-flash'
+    llm_model: str = 'google_genai:gemini-2.5-flash'
     llm_rpm: float = 8
     max_rows: int = 1000
 

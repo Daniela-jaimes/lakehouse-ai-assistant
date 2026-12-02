@@ -2,15 +2,9 @@
 import sqlglot
 from sqlglot import exp
 
-ALLOWED_TABLES = {
-    'fact_sales',
-    'dim_date',
-    'dim_customer',
-    'dim_product',
-    'dim_store',
-    'dim_geography',
-    'agg_sales_dept_age_quarter'
-}
+from app.db import GOLD_TABLES
+
+ALLOWED_TABLES = set(GOLD_TABLES)
 
 FORBIDDEN = (
     exp.Insert,
@@ -20,7 +14,7 @@ FORBIDDEN = (
     exp.Create,
     exp.Alter,
     exp.Command,
-    exp.Merge
+    exp.Merge,
 )
 
 
@@ -45,10 +39,14 @@ def validate_and_limit(sql: str, max_rows: int) -> str:
         raise ValueError('only SELECT is allowed')
 
     ctes = {
-        cte.alias for cte in tree.find_all(exp.CTE)
+        cte.alias.lower() for cte in tree.find_all(exp.CTE) if cte.alias
     }
 
     for table in tree.find_all(exp.Table):
+        if table.catalog:
+            raise ValueError(f'catalog not allowed: {table.catalog}')
+        if table.db and table.db.lower() != 'gold':
+            raise ValueError(f'schema not allowed: {table.db}')
         if table.name.lower() not in ALLOWED_TABLES | ctes:
             raise ValueError(f'table not allowed: {table.name}')
 

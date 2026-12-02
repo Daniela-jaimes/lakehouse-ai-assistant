@@ -39,6 +39,9 @@ def test_rejects_multiple_or_empty_statements(sql):
     'SELECT * FROM pg_catalog.pg_user',
     'SELECT * FROM information_schema.tables',
     'SELECT * FROM rag.knowledge',
+    'SELECT * FROM public.fact_sales',
+    'SELECT * FROM rag.fact_sales',
+    'SELECT * FROM other_db.gold.fact_sales',
     'SELECT * FROM (SELECT * FROM pg_shadow) AS q',
     'SELECT 1 UNION SELECT usename FROM pg_user',
     'SELECT * INTO new_table FROM fact_sales',
@@ -63,7 +66,7 @@ def test_rejects_dangerous_functions(sql):
 
 def test_valid_select_gets_a_limit():
     result = validate_and_limit('SELECT count(*) FROM fact_sales', MAX_ROWS)
-    assert result == 'SELECT * FROM (SELECT count(*) FROM fact_sales) AS q LIMIT 1000'
+    assert result.lower() == 'select * from (select count(*) from fact_sales) as q limit 1000'
 
 
 def test_trailing_semicolon_is_removed():
@@ -98,6 +101,18 @@ def test_accepts_cte_over_gold_tables():
     assert validate_and_limit(sql, MAX_ROWS)
 
 
+def test_accepts_uppercase_cte_referenced_in_any_case():
+    sql = ('WITH Ventas AS (SELECT net_amount FROM gold.fact_sales) '
+           'SELECT SUM(net_amount) FROM ventas')
+    assert validate_and_limit(sql, MAX_ROWS).endswith('LIMIT 1000')
+
+
+@pytest.mark.parametrize('bad_limit', [0, -5, 10001, True, '100'])
+def test_rejects_invalid_max_rows(bad_limit):
+    with pytest.raises(ValueError):
+        validate_and_limit('SELECT count(*) FROM fact_sales', bad_limit)
+
+
 def test_accepts_union_over_gold_tables():
     sql = 'SELECT store_name FROM dim_store UNION SELECT product_name FROM dim_product'
     assert validate_and_limit(sql, MAX_ROWS)
@@ -116,6 +131,3 @@ def test_rejects_row_locking():
         validate_and_limit('SELECT * FROM dim_store FOR UPDATE', MAX_ROWS)
 
 
-def test_valid_select_gets_a_limit():
-    result = validate_and_limit('SELECT count(*) FROM fact_sales', MAX_ROWS)
-    assert result.lower() == 'select * from (select count(*) from fact_sales) as q limit 1000'

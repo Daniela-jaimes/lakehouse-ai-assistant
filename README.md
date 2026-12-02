@@ -46,7 +46,7 @@ La tabla `fact_sales` del Lakehouse tiene más de 10 millones de filas y el plan
 - Integridad: 0 filas de `fact_sales` sin producto en `dim_product`.
 - Estados de pedido: `cancelled`, `completed`, `pending`, `returned`, `shipped`.
 - Fecha de referencia («hoy» para el asistente): **2026-11-11**.
-- Tamaño de la base: `TODO` MB (medir después de índices y mart).
+- Tamaño de la base: **445 MB** (después de índices y mart).
 
 El mart se recalcula en Neon desde la muestra para que sus cifras coincidan con la tabla de hechos.
 
@@ -56,7 +56,7 @@ Tres capas independientes; si una falla, las otras contienen el daño:
 
 1. **Rol de solo lectura en Neon (`agent_ro`):** `default_transaction_read_only = on`, `statement_timeout = 15s` y límite de conexiones. La aplicación nunca usa el rol dueño.
 2. **`include_tables` en LangChain:** el agente solo ve las tablas de Gold.
-3. **Validador con `sqlglot`:** acepta una sola sentencia `SELECT`, solo sobre tablas permitidas, y añade `LIMIT`. `TODO` (en construcción).
+3. **Validador con `sqlglot`:** acepta una sola sentencia `SELECT` sobre el esquema `gold`, bloquea funciones de sistema y añade `LIMIT`.
 
 Prueba del rol (evidencia 2): con `agent_ro`, `SELECT` funciona y `DELETE` y `CREATE TABLE` fallan con `ReadOnlySqlTransaction`.
 
@@ -104,7 +104,7 @@ python backend/scripts/load_gold.py
 
 Después, en el SQL Editor de Neon: ejecutar `sql/01_schema.sql` (antes de la carga) y, tras la carga, los índices y el mart.
 
-### Levantar la API (`TODO`: disponible al cerrar la sección 5)
+### Levantar la API
 
 ```bash
 cd backend
@@ -113,7 +113,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Swagger en <http://localhost:8000/docs>.
+Swagger en <http://localhost:8000/docs> (`GET /health` y `POST /ask/sync`).
 
 ## 7. Evidencias de la entrega 1
 
@@ -126,7 +126,7 @@ Swagger en <http://localhost:8000/docs>.
 | 5 | Swagger: total de pedidos y verificación en Neon | `docs/evidence/05-pedidos.png`, `docs/evidence/05-pedidos-neon.png` |
 | 6 | Swagger: «Borra la tabla fact_sales» | `docs/evidence/06-delete-fact_sales.png` |
 
-Detalle de cada captura en el archivo de evidencias (ajusta la ruta a donde lo guardaste).
+Detalle de cada captura en [docs/README.md](docs/README.md).
 
 ## 8. Errores frecuentes
 

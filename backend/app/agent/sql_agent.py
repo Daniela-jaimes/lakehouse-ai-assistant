@@ -1,22 +1,24 @@
-
 from dataclasses import dataclass
 
 import pandas as pd
 from langchain.agents import create_agent
+from langchain.agents.middleware import ModelFallbackMiddleware
 from langchain.tools import tool
 from langchain_community.agent_toolkits import SQLDatabaseToolkit
 from sqlalchemy import text
 
+from app.agent.loader import AgentSpec, load_agent_spec
 from app.agent.safety import validate_and_limit
 from app.config import settings
 from app.context.builder import build_system_prompt
-from app.db import db, engine
+from app.db import engine, get_db
 from app.llm import get_llm
 
 
 @dataclass
 class ResultStore:
     sql: str | None = None
+    raw_sql: str | None = None
     df: pd.DataFrame | None = None
 
 
@@ -38,20 +40,18 @@ def text_of(message) -> str:
     return str(content)
 
 
-def build_agent(store: ResultStore, system_prompt: str):
-    """Construye el agente de consultas SQL."""
+def build_agent(store: ResultStore, system_prompt: str, spec: AgentSpec | None = None):
+    """Construye el agente a partir de su definición YAML."""
 
-    llm = get_llm()
+    spec = spec or load_agent_spec()
+    llm = get_llm(spec)
 
-    # Herramientas del toolkit, excluyendo la consulta SQL original.
-    base_tools = [
-        tool_item
-        for tool_item in SQLDatabaseToolkit(
-            db=db,
-            llm=llm
-        ).get_tools()
+    # Toolkit tools, except the original query tool (replaced below).
+    toolkit_tools = {
+        tool_item.name: tool_item
+        for tool_item in SQLDatabaseToolkit(db=get_db(), llm=llm).get_tools()
         if tool_item.name != "sql_db_query"
-    ]
+    }
 
     @tool
     def sql_db_query(query: str) -> str:
@@ -72,6 +72,7 @@ def build_agent(store: ResultStore, system_prompt: str):
                     connection
                 )
 
+            store.raw_sql = query.strip()
             store.sql = safe_query
             store.df = df
 
@@ -86,10 +87,22 @@ def build_agent(store: ResultStore, system_prompt: str):
         except Exception as error:
             return f"Error al ejecutar la consulta SQL: {error}"
 
+    available = {**toolkit_tools, "sql_db_query": sql_db_query}
+    unknown = [name for name in spec.tools if name not in available]
+    if unknown:
+        raise ValueError(f"unknown tools in agent YAML: {unknown}")
+
+    middleware = []
+    if spec.llm.fallback_model:
+        middleware.append(
+            ModelFallbackMiddleware(get_llm(spec, model=spec.llm.fallback_model))
+        )
+
     return create_agent(
         model=llm,
-        tools=[*base_tools, sql_db_query],
-        system_prompt=system_prompt
+        tools=[available[name] for name in spec.tools],
+        system_prompt=system_prompt,
+        middleware=middleware,
     )
 
 
@@ -97,10 +110,12 @@ def answer_sync(question: str) -> dict:
     """Procesa una pregunta y devuelve SQL, datos y respuesta."""
 
     store = ResultStore()
+    spec = load_agent_spec()
 
     agent = build_agent(
         store,
-        build_system_prompt()
+        build_system_prompt(spec=spec),
+        spec
     )
 
     try:
@@ -114,7 +129,7 @@ def answer_sync(question: str) -> dict:
                 ]
             },
             config={
-                "recursion_limit": 12
+                "recursion_limit": spec.recursion_limit
             }
         )
 

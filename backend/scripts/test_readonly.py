@@ -2,7 +2,9 @@ import os
 
 import psycopg
 
-conn = psycopg.connect(os.environ['DATABASE_URL_RO'])
+# Strip SQLAlchemy driver suffix so raw psycopg accepts the same DATABASE_URL_RO from .env.
+url = os.environ['DATABASE_URL_RO'].replace('postgresql+psycopg://', 'postgresql://', 1)
+conn = psycopg.connect(url)
 cur = conn.cursor()
 
 cur.execute('SELECT count(*) FROM gold.fact_sales')
