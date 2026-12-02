@@ -13,6 +13,8 @@ __pycache__/
 
 node_modules/
 frontend/dist/
+.vite/
+*.tsbuildinfo
 
 backend/eval/last_run.csv
 

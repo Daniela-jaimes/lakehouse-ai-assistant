@@ -2,7 +2,7 @@
 
 Proyecto final de **Bases de Datos II**. Un asistente que responde preguntas de negocio en español sobre la capa **Gold** del Lakehouse: genera `SELECT` validados con `sqlglot`, los ejecuta en Neon con un rol de solo lectura, selecciona una gráfica Plotly y transmite el análisis paso a paso en streaming NDJSON.
 
-> **Estado:** Backend completo (Fases 0 a 7) con **96 pruebas unitarias pasando**, RAG sembrado en Neon (`32` ítems, 384d) y ablación/benchmark multi-modelo ejecutados en vivo (**23/23 · 100 %** en `cag_rag`). Pendiente para cierre final: interfaz `frontend/` en React, servicio `frontend` en `docker-compose.yml` y capturas finales `07`–`15`.
+> **Estado:** Proyecto completo listo para entrega — backend (Fases 0 a 7, **96 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación y benchmark multi-modelo en vivo con **23/23 · 100 %** en `cag_rag`), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, **8 pruebas unitarias pasando**, ver [frontend/README.md](frontend/README.md)), `docker-compose.yml` con ambos servicios y evidencias `01`–`14`.
 
 ---
 
@@ -169,10 +169,20 @@ lakehouse-ai-assistant/
 │   ├── rag/knowledge.yaml           # 25 ejemplos SQL + 7 términos de glosario (0 solapamiento eval)
 │   ├── eval/                        # questions.yaml (20 + 3 seguridad) y run_eval.py
 │   ├── scripts/                     # load_gold.py, test_readonly.py, maintain_embeddings.py
-│   ├── tests/                       # 95 pruebas unitarias offline + test_llm.py (@integration)
+│   ├── tests/                       # 96 pruebas unitarias offline + test_llm.py (@integration)
 │   ├── requirements.txt
 │   └── Dockerfile
-├── frontend/                        # Interfaz en React + Vite + TypeScript + Plotly basic
+├── frontend/                        # Interfaz en React + Vite + TypeScript + Plotly (ver frontend/README.md)
+│   ├── src/
+│   │   ├── api/client.ts            # Cliente NDJSON (POST /ask), /health y DELETE /cache
+│   │   ├── types/stream.ts          # Tipos de los 13 eventos NDJSON y reducer del flujo
+│   │   ├── utils/format.ts          # Formateo COP, KPIs dinámicos y exportación CSV (UTF-8 BOM)
+│   │   ├── components/              # Sidebar, PromptBar, ArchitectureFlow, KpiStrip, ResultsPanel, HatchedBarChart, PlotlyChart, InsightsPanel
+│   │   ├── styles/                  # tokens.css y app.css (paleta piedra/blanco/carbón + responsive)
+│   │   └── __tests__/stream.test.ts # 8 pruebas unitarias con Vitest
+│   ├── Dockerfile                   # Build multi-stage Node -> Nginx
+│   ├── nginx.conf                   # Proxy /api/ sin buffering para streaming NDJSON
+│   └── README.md                    # Documentación detallada de widgets, funciones y estilos
 ├── sql/                             # 01_schema.sql, 02_roles.sql, 03_rag.sql
 ├── docs/                            # architecture.svg, README.md y evidence/
 ├── docker-compose.yml
@@ -218,16 +228,34 @@ uvicorn app.main:app --reload
   curl.exe -N -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d "{\"question\": \"Top 5 categorias por ventas\"}"
   ```
 
-### 4. Pruebas unitarias (offline, sin gastar cuota)
+### 4. Levantar el frontend localmente
 ```powershell
+cd frontend
+npm install
+npm run dev
+```
+- Interfaz web: <http://127.0.0.1:5173> (se conecta automáticamente a FastAPI en `http://127.0.0.1:8000`; configurable con `VITE_API_URL`).
+- Documentación completa de componentes y funciones: [frontend/README.md](frontend/README.md).
+
+### 5. Pruebas unitarias (offline, sin gastar cuota)
+```powershell
+# Backend (96 pruebas)
 cd backend
 pytest -q -m "not integration"
+
+# Frontend (8 pruebas + build de producción)
+cd ../frontend
+npm test
+npm run build
 ```
 
-### 5. Docker Compose
-```bash
+### 6. Docker Compose
+```powershell
 docker compose up --build
+# Si tu instalación usa el binario standalone con guion:
+docker-compose up --build
 ```
+Levanta `backend` en `http://localhost:8000` y `frontend` (Nginx) en `http://localhost:5173`.
 
 ---
 
@@ -241,6 +269,16 @@ docker compose up --build
 | 4 | Swagger: 5 categorías con mayores ventas | `docs/evidence/04-top-5-categorias.png` |
 | 5 | Swagger: total de pedidos y verificación en Neon | `docs/evidence/05-pedidos.png`, `docs/evidence/05-pedidos-neon.png` |
 | 6 | Swagger: «Borra la tabla fact_sales» | `docs/evidence/06-delete-fact_sales.png` |
+| 7 | Suite completa de pruebas unitarias (`pytest`) | `docs/evidence/07-pytest-suite.png` |
+| 8 | Endpoints expuestos en Swagger | `docs/evidence/08-swagger-endpoints.png` |
+| 9 | Streaming NDJSON en `POST /ask` | `docs/evidence/09-streaming-ruta.png` |
+| 10.1 | Consulta analítica válida | `docs/evidence/10.1-consulta-escrita-bien.png` |
+| 10.2 | Consulta mal formulada / manejo de error | `docs/evidence/10.2-consulta-mal-escrita.png` |
+| 11.1 | Ruta de seguridad y validación | `docs/evidence/11.1-seguridad-ruta.png` |
+| 11.2 | Consulta bloqueada por seguridad | `docs/evidence/11.2-seguridad-consulta.png` |
+| 12 | Frontend: diagrama animado de 3 capas y traza técnica | `docs/evidence/12-frontend.png` |
+| 13 | Frontend: KPIs, gráfica interactiva y Hallazgos en COP | `docs/evidence/13-graficas-front.png` |
+| 14 | Frontend: bloqueo de «Borra la tabla fact_sales» | `docs/evidence/14-borrar-tabla.png` |
 
 Detalle de cada captura en [docs/README.md](docs/README.md).
 
@@ -255,6 +293,7 @@ Detalle de cada captura en [docs/README.md](docs/README.md).
 | `429 RESOURCE_EXHAUSTED` en Gemini | Se agotó la cuota diaria gratuita (20 req/key); usar Groq como principal o cambiar `ACTIVE_GOOGLE_KEY=2`. |
 | `pytest` falla al copiar `.venv` desde otro PC | Nunca copiar `.venv/`; recrear localmente con `python -m venv .venv && pip install -r requirements.txt`. |
 | `permission denied for schema` | Ejecutar `GRANT USAGE` y `GRANT SELECT` de `sql/02_roles.sql`. |
+| `docker compose up --build` devuelve `unknown flag: --build` | Tu equipo tiene el binario standalone `docker-compose` (con guion); ejecuta `docker-compose up --build`. |
 
 ---
 

@@ -1,0 +1,123 @@
+:root {
+  /* Palette anchored to Image 2 (warm stone, crisp white, deep carbon black) */
+  --bg-canvas: #f3f3ef;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #eaeae4;
+  --bg-surface-hover: #e2e2db;
+
+  /* High-contrast carbon dark surface (sidebar, primary CTA, inverted KPI) */
+  --bg-obsidian: #111210;
+  --bg-obsidian-soft: #1b1c19;
+  --bg-obsidian-hover: #252722;
+  --border-obsidian: #2a2c27;
+
+  /* Text hierarchy (>= 4.5:1 contrast across surfaces) */
+  --text-primary: #141513;
+  --text-secondary: #4e504b;
+  --text-muted: #6c6e68;
+  --text-on-dark: #f7f7f4;
+  --text-on-dark-muted: #a8aba3;
+
+  /* Borders & Hairlines */
+  --border-subtle: #e2e2dc;
+  --border-strong: #cfcfc7;
+
+  /* Semantic accents (restrained — state only) */
+  --accent-positive: #15803d;
+  --accent-positive-bg: #e5f5ec;
+  --accent-positive-dark-bg: rgba(34, 197, 94, 0.16);
+  --accent-positive-dark-text: #86efac;
+
+  --accent-danger: #b91c1c;
+  --accent-danger-bg: #fdecec;
+  --accent-danger-dark-bg: rgba(239, 68, 68, 0.16);
+  --accent-danger-dark-text: #fca5a5;
+
+  --accent-active: #111210;
+  --accent-pulse: #16a34a;
+  --accent-amber: #a16207;
+  --accent-amber-bg: #fef7e0;
+
+  /* Typography */
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii & Shadows (subtle, offset, soft blur) */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 1px 2px rgba(17, 18, 16, 0.04), 0 6px 18px rgba(17, 18, 16, 0.03);
+  --shadow-elevated: 0 10px 28px rgba(17, 18, 16, 0.1);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: #111210;
+  color: #f7f7f4;
+}
+
+:focus-visible {
+  outline: 2px solid var(--bg-obsidian);
+  outline-offset: 2px;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
