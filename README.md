@@ -2,7 +2,7 @@
 
 Proyecto final de **Bases de Datos II**. Un asistente que responde preguntas de negocio en español sobre la capa **Gold** del Lakehouse: genera `SELECT` validados con `sqlglot`, los ejecuta en Neon con un rol de solo lectura, selecciona una gráfica Plotly y transmite el análisis paso a paso en streaming NDJSON.
 
-> **Estado:** Proyecto completo listo para entrega — backend (Fases 0 a 7, **96 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación y benchmark multi-modelo en vivo con **23/23 · 100 %** en `cag_rag`), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, **8 pruebas unitarias pasando**, ver [frontend/README.md](frontend/README.md)), `docker-compose.yml` con ambos servicios y evidencias `01`–`16`.
+> **Estado:** Proyecto completo listo para entrega — backend (Fases 0 a 7, **96 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación y benchmark multi-modelo en vivo con **23/23 · 100 %** en `cag_rag`), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, **8 pruebas unitarias pasando**, ver [frontend/README.md](frontend/README.md)), `docker-compose.yml` probado en vivo con ambos servicios y evidencias `01`–`17`.
 
 ---
 
@@ -281,6 +281,7 @@ Levanta `backend` en `http://localhost:8000` y `frontend` (Nginx) en `http://loc
 | 14 | Frontend: bloqueo de «Borra la tabla fact_sales» | `docs/evidence/14-borrar-tabla.png` |
 | 15 | Mantenimiento de embeddings RAG (`pgvector` 384d, 32 ítems) | `docs/evidence/15-rag-embeddings.png` |
 | 16 | Evaluación: ablación (23 preg.) y benchmark multi-modelo | `docs/evidence/16-eval-ablacion-benchmark.png` |
+| 17 | `docker compose up --build` en vivo (Backend + Frontend Nginx) | `docs/evidence/17-docker-compose.png` |
 
 Detalle de cada captura en [docs/README.md](docs/README.md).
 

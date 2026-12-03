@@ -79,3 +79,7 @@ Evidencias de cada fase del proyecto **Asistente de analítica con IA sobre el L
 **16. Reporte de evaluación: ablación (23 preguntas) y benchmark multi-modelo**
 
 ![Reporte de evaluación: ablación y benchmark multi-modelo](./evidence/16-eval-ablacion-benchmark.png)
+
+**17. Docker Compose completo en vivo (`backend` FastAPI + `frontend` Nginx + proxy `/api/ask` + caché)**
+
+![Docker Compose completo en vivo](./evidence/17-docker-compose.png)
