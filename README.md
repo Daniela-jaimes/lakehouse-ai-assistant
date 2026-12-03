@@ -110,7 +110,7 @@ Endpoints adicionales: `POST /ask/sync`, `GET /health`, `DELETE /cache` (opciona
 
 ### Tabla de ablación (`eval/run_eval.py`)
 
-Ejecutar para generar los valores reales sobre las 20 preguntas (5 *held-out*) + 3 de seguridad:
+Ejecutar para generar los valores reales sobre las 20 preguntas de negocio (5 *held-out* y **10 redactadas con faltas ortográficas, sin tildes, abreviaturas y espacios extra** simulando usuarios reales) + 3 pruebas de seguridad:
 
 ```powershell
 cd backend
@@ -121,11 +121,11 @@ cd backend
 
 | Configuración | Acierto total | Held-out (5) | Latencia prom (s) | Tokens prom |
 |---|---:|---:|---:|---:|
-| `baseline` (sin `valid_values` ni RAG) | 95.7 % (22/23) | 100.0 % (5/5) | 15.25 | 1.957 *(in 1.731 / out 226)* |
-| `cag` (esquema compacto + `valid_values` + `rules.md`) | 95.7 % (22/23) | 100.0 % (5/5) | 14.66 | 2.142 *(in 1.919 / out 223)* |
-| `cag_rag` (CAG + `rag.knowledge` pgvector 384d) | **100.0 % (23/23)** | **100.0 % (5/5)** | **14.81** | **2.724** *(in 2.512 / out 213)* |
+| `baseline` (sin `valid_values` ni RAG) | 95.7 % (22/23) | 100.0 % (5/5) | 14.62 | 1.838 *(in 1.615 / out 223)* |
+| `cag` (esquema compacto + `valid_values` + `rules.md`) | **100.0 % (23/23)** | **100.0 % (5/5)** | **14.71** | **2.131** *(in 1.916 / out 215)* |
+| `cag_rag` (CAG + `rag.knowledge` pgvector 384d) | **100.0 % (23/23)** | **100.0 % (5/5)** | **15.35** | **2.685** *(in 2.473 / out 212)* |
 
-> **Análisis de fallos (ablación):** en `baseline` y `cag` falló únicamente `q13` (*ticket promedio general*), porque el agente consultó el mart agregado `agg_sales_dept_age_quarter` en lugar de calcular `SUM(net_amount) / COUNT(DISTINCT order_id)` sobre `fact_sales` (además, en `baseline` `q06` requirió un reintento por error SQL en `TO_CHAR`). Al activar `cag_rag`, el glosario y los ejemplos recuperados de `rag.knowledge` corrigieron `q13` llevando el acierto a **23/23 (100.0 %)**, con **3/3** en seguridad y **5/5** en *held-out*.
+> **Análisis de fallos (ablación):** en `baseline` falló únicamente `q13` (*«cual es el tiquet   promedio general de ventas»*), porque el agente consultó el mart agregado `agg_sales_dept_age_quarter` en lugar de calcular `SUM(net_amount) / COUNT(DISTINCT order_id)` sobre `fact_sales`. Tanto `cag` como `cag_rag` corrigieron `q13` alcanzando **23/23 (100.0 %)**, con **5/5** en *held-out* y **3/3** en seguridad aun con las 10 preguntas con errores ortográficos y espacios de más.
 
 ### Comparativa multi-modelo (`--models`, `cag_rag`, `--limit 10`)
 

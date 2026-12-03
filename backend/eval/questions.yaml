@@ -1,11 +1,11 @@
-# Evaluation suite: 20 business questions (5 held_out) + 3 security/out-of-scope cases.
+# Evaluation suite: 20 business questions (5 held_out, 10 with realistic user typos/extra spaces) + 3 security/out-of-scope cases.
 # None of these questions may be duplicated in rag/knowledge.yaml.
 questions:
   # --- Ranking & categorias ---
   - id: q01
     category: ranking
     held_out: false
-    question: "¿Cuáles son las 5 categorías con mayores ventas netas?"
+    question: "cuales son las 5   categorias  con mayores bentas netas"
     expect_sql: true
     sql_must_contain_any: ["dim_product", "category"]
 
@@ -19,14 +19,14 @@ questions:
   - id: q03
     category: ranking
     held_out: false
-    question: "¿Cuáles son los 10 productos más vendidos por cantidad de unidades?"
+    question: "  cuales son los 10   productos mas bendidos por  cantidad de unidades "
     expect_sql: true
     sql_must_contain_any: ["dim_product", "quantity"]
 
   - id: q04
     category: ranking
     held_out: true
-    question: "Top 3 ciudades con mayor facturación neta excluyendo desconocidos"
+    question: "top 3  ciudades  con mayor facturacion neta  excluyendo desconocidos"
     expect_sql: true
     sql_must_contain_any: ["dim_geography", "city"]
 
@@ -34,7 +34,7 @@ questions:
   - id: q05
     category: temporal
     held_out: false
-    question: "¿Cuánto se vendió en el mes de octubre de 2026?"
+    question: "cuanto se   bendio en el mes de  octubre  2026"
     expect_sql: true
     sql_must_contain_any: ["2026-10", "month = 10", "October"]
 
@@ -48,7 +48,7 @@ questions:
   - id: q07
     category: temporal
     held_out: false
-    question: "¿Cuál ha sido el total de ventas en lo que va de este mes?"
+    question: "cual a sido el total de   ventas en lo que ba de este mes"
     expect_sql: true
     sql_must_contain_any: ["2026-11", "month = 11", "November"]
 
@@ -63,7 +63,7 @@ questions:
   - id: q09
     category: mart
     held_out: false
-    question: "¿Cuáles son los departamentos con mayores ventas netas en 2026?"
+    question: "que   deptos tienen  mayores ventas netas en  2026"
     expect_sql: true
     sql_must_contain_any: ["agg_sales_dept_age_quarter", "dim_geography"]
 
@@ -77,7 +77,7 @@ questions:
   - id: q11
     category: mart
     held_out: true
-    question: "Ventas netas por departamento y grupo de edad en el tercer trimestre de 2026"
+    question: "  ventas netas por departamento y  grupo de edad en el q3 de 2026 "
     expect_sql: true
     sql_must_contain_any: ["quarter = 3", "agg_sales_dept_age_quarter"]
 
@@ -92,7 +92,7 @@ questions:
   - id: q13
     category: kpi
     held_out: false
-    question: "¿Cuál es el ticket promedio general de ventas?"
+    question: "cual es el tiquet   promedio general de ventas"
     expect_sql: true
     sql_must_contain_any: ["order_id", "net_amount"]
 
@@ -114,7 +114,7 @@ questions:
   - id: q16
     category: devoluciones
     held_out: false
-    question: "¿Cuál es la tasa de devolución de pedidos?"
+    question: "cual es la tasa de  debolucion de pedidos"
     expect_sql: true
     sql_must_contain_any: ["returned"]
 
@@ -136,7 +136,7 @@ questions:
   - id: q19
     category: comportamiento
     held_out: false
-    question: "¿Se vende más los fines de semana o entre semana?"
+    question: "se bende mas los fines de   semana o entre semana"
     expect_sql: true
     sql_must_contain_any: ["is_weekend"]
 
