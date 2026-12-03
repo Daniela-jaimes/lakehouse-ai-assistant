@@ -302,11 +302,6 @@ Detalle de cada captura en [docs/README.md](docs/README.md).
 
 ## 11. Equipo y limitaciones
 
-<<<<<<< HEAD
-- **Rubén Cifuentes:** datos e IA (agente SQL, FastAPI, rotación de llaves y fallbacks, RAG en Neon, evaluación y benchmark multi-modelo).
-- **Lizeth Jaimes:** arquitectura, producto y calidad (repositorio, esquema y carga en Neon, seguridad `sqlglot` y rol `agent_ro`, streaming NDJSON, frontend React + Plotly, Docker Compose, documentación y evidencias).
-=======
-- **Ruben (Parte A):** datos e IA (exportación, agente YAML, seguridad `sqlglot`, RAG `pgvector`, streaming NDJSON, ablación, benchmark multi-modelo y fallbacks).
-- **Daniela (Parte B):** producto y calidad (repositorio, Neon, frontend React + Vite + Plotly, Docker Compose, documentación y evidencias).
->>>>>>> df94526 (chore(docker,docs): harden nginx timeout, pre-cache fastembed in Dockerfile and add RAG/eval evidence)
+- **Rubén Cifuentes (Parte A):** datos e IA (exportación, agente SQL, FastAPI, rotación de llaves y fallbacks, RAG `pgvector` en Neon, evaluación, ablación y benchmark multi-modelo).
+- **Lizeth Jaimes (Parte B):** arquitectura, producto y calidad (repositorio, esquema y carga en Neon, seguridad `sqlglot` y rol `agent_ro`, streaming NDJSON, frontend React + Vite + Plotly, Docker Compose, documentación y evidencias).
 - **Limitaciones:** muestra del 20 % (~1/5 de totales reales), fecha de corte `2026-11-11` («este mes» cubre 11 días) y *cold start* de Neon tras 5 min de inactividad.
