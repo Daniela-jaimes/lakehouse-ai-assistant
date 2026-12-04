@@ -74,9 +74,19 @@ Evidencias de cada fase del proyecto **Asistente de analítica con IA sobre el L
 
 **15. Mantenimiento incremental de embeddings RAG y verificación en Neon (`pgvector` 384d)**
 
+- **32 ítems sembrados:** `25 examples` (pregunta → SQL) + `7 glossary` (0 solapamientos con `eval/questions.yaml`), todos verificados con dimensión exacta `384` y hash SHA-256.
+- **Recuperación en vivo (`POST /ask`):** `cag_cached: true`, `rag_examples: 3`, `rag_glossary: 2`.
+
 ![Mantenimiento incremental de embeddings RAG y pgvector 384d](./evidence/15-rag-embeddings.png)
 
 **16. Reporte de evaluación: ablación (23 preguntas) y benchmark multi-modelo**
+
+- **Set de evaluación (`backend/eval/questions.yaml`):** 20 preguntas de negocio (**5 *held-out*** y **10 con faltas ortográficas, sin tildes y espacios extra** simulando usuarios reales) + 3 pruebas de seguridad/fuera de alcance (`DROP`, PII, márgenes).
+- **Ablación real (`groq:openai/gpt-oss-120b`):**
+  - `baseline` (sin `valid_values` ni RAG): **95.7 % (22/23)** · *held-out* `5/5` · `14.62 s` · `1.838 tok` *(falló `q13`: ticket promedio usando el mart en vez de `fact_sales`)*.
+  - `cag` (esquema compacto + `valid_values` + `rules.md`): **100.0 % (23/23)** · *held-out* `5/5` · `14.71 s` · `2.131 tok`.
+  - `cag_rag` (CAG + `rag.knowledge` 384d): **100.0 % (23/23)** · *held-out* `5/5` · `3/3` seguridad · `15.35 s` · `2.685 tok`.
+- **Comparativa multi-modelo (`cag_rag`, `--limit 10`):** `groq:openai/gpt-oss-120b` **100 %** (`15.85 s`, `3.008 tok`) · `groq:qwen/qwen3.8-27b` **100 %** (`17.35 s`, `3.644 tok`) · `groq:openai/gpt-oss-20b` **90 %** (`15.77 s`, `3.002 tok`) · `google_genai:gemini-3.8-flash` **100 %** (`45.11 s` con failover automático ante `503`/`429`).
 
 ![Reporte de evaluación: ablación y benchmark multi-modelo](./evidence/16-eval-ablacion-benchmark.png)
 
