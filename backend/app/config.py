@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     llm_rpm: float = 8
     llm_timeout: float = 15.0
     max_rows: int = 1000
+    debug: bool = False
 
     # Configuración de rotación de API Keys
     active_google_key: int = 1

@@ -5,6 +5,7 @@ import {
   Lightbulb,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -358,6 +359,20 @@ export function InsightsPanel({ run, onRetry }: InsightsPanelProps) {
             <CheckCircle2 size={12} strokeWidth={2} />
             {run.metrics.cached ? 'Caché LRU' : formatModelName(run.metrics.model)}
           </span>
+          {run.verification && run.verification.checked > 0 && (
+            <>
+              <span className="metric-sep">·</span>
+              <span
+                className={`metric-chip ${run.verification.verified ? 'meta-pill--positive' : ''}`}
+                title={`Cifras verificadas contra la tabla ejecutada en Neon (${run.verification.matched}/${run.verification.checked})`}
+              >
+                <ShieldCheck size={12} strokeWidth={2} />
+                {run.verification.verified
+                  ? `Cifras verificadas (${run.verification.matched}/${run.verification.checked})`
+                  : `Verificadas ${run.verification.matched}/${run.verification.checked}`}
+              </span>
+            </>
+          )}
           <span className="metric-sep">·</span>
           <span>{formatDuration(run.metrics.elapsed_ms)}</span>
           <span className="metric-sep">·</span>

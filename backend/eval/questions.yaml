@@ -8,6 +8,7 @@ questions:
     question: "cuales son las 5   categorias  con mayores bentas netas"
     expect_sql: true
     sql_must_contain_any: ["dim_product", "category"]
+    gold_sql: "SELECT p.category, SUM(f.net_amount) AS ventas_netas FROM gold.fact_sales f JOIN gold.dim_product p ON f.product_key = p.product_key WHERE f.product_key <> -1 AND f.order_status NOT IN ('cancelled', 'returned') GROUP BY p.category ORDER BY ventas_netas DESC LIMIT 5"
 
   - id: q02
     category: ranking
@@ -15,6 +16,7 @@ questions:
     question: "¿Cuáles son las 5 tiendas con mayores ventas netas?"
     expect_sql: true
     sql_must_contain_any: ["dim_store", "store_name"]
+    gold_sql: "SELECT s.store_name, SUM(f.net_amount) AS ventas_netas FROM gold.fact_sales f JOIN gold.dim_store s ON f.store_key = s.store_key WHERE f.store_key <> -1 AND f.order_status NOT IN ('cancelled', 'returned') GROUP BY s.store_name ORDER BY ventas_netas DESC LIMIT 5"
 
   - id: q03
     category: ranking
@@ -22,6 +24,7 @@ questions:
     question: "  cuales son los 10   productos mas bendidos por  cantidad de unidades "
     expect_sql: true
     sql_must_contain_any: ["dim_product", "quantity"]
+    gold_sql: "SELECT p.product_name, SUM(f.quantity) AS unidades FROM gold.fact_sales f JOIN gold.dim_product p ON f.product_key = p.product_key WHERE f.product_key <> -1 AND f.order_status NOT IN ('cancelled', 'returned') GROUP BY p.product_name ORDER BY unidades DESC LIMIT 10"
 
   - id: q04
     category: ranking
@@ -29,6 +32,7 @@ questions:
     question: "top 3  ciudades  con mayor facturacion neta  excluyendo desconocidos"
     expect_sql: true
     sql_must_contain_any: ["dim_geography", "city"]
+    gold_sql: "SELECT g.city, SUM(f.net_amount) AS facturacion_neta FROM gold.fact_sales f JOIN gold.dim_geography g ON f.geography_key = g.geography_key WHERE f.geography_key <> -1 AND f.order_status NOT IN ('cancelled', 'returned') GROUP BY g.city ORDER BY facturacion_neta DESC LIMIT 3"
 
   # --- Tiempo relativo a 2026-11-11 ---
   - id: q05
@@ -37,6 +41,7 @@ questions:
     question: "cuanto se   bendio en el mes de  octubre  2026"
     expect_sql: true
     sql_must_contain_any: ["2026-10", "month = 10", "October"]
+    gold_sql: "SELECT SUM(f.net_amount) AS ventas_netas FROM gold.fact_sales f JOIN gold.dim_date d ON f.date_key = d.date_key WHERE d.year = 2026 AND d.month = 10 AND f.order_status NOT IN ('cancelled', 'returned')"
 
   - id: q06
     category: temporal
@@ -44,6 +49,7 @@ questions:
     question: "¿Cómo evolucionaron las ventas netas mes a mes durante 2026?"
     expect_sql: true
     sql_must_contain_any: ["dim_date", "order_date"]
+    gold_sql: "SELECT d.month, SUM(f.net_amount) AS ventas_netas FROM gold.fact_sales f JOIN gold.dim_date d ON f.date_key = d.date_key WHERE d.year = 2026 AND f.order_status NOT IN ('cancelled', 'returned') GROUP BY d.month ORDER BY d.month"
 
   - id: q07
     category: temporal
@@ -51,6 +57,7 @@ questions:
     question: "cual a sido el total de   ventas en lo que ba de este mes"
     expect_sql: true
     sql_must_contain_any: ["2026-11", "month = 11", "November"]
+    gold_sql: "SELECT SUM(f.net_amount) AS ventas_netas FROM gold.fact_sales f JOIN gold.dim_date d ON f.date_key = d.date_key WHERE d.year = 2026 AND d.month = 11 AND f.order_status NOT IN ('cancelled', 'returned')"
 
   - id: q08
     category: temporal
@@ -58,6 +65,7 @@ questions:
     question: "Compara las ventas netas del mes anterior frente al mismo mes del año pasado"
     expect_sql: true
     sql_must_contain_any: ["2025", "2026"]
+    gold_sql: "SELECT d.year, SUM(f.net_amount) AS ventas_netas FROM gold.fact_sales f JOIN gold.dim_date d ON f.date_key = d.date_key WHERE d.month = 10 AND d.year IN (2025, 2026) AND f.order_status NOT IN ('cancelled', 'returned') GROUP BY d.year ORDER BY d.year"
 
   # --- Mart agregado (departamento / edad / trimestre) ---
   - id: q09
@@ -66,6 +74,7 @@ questions:
     question: "que   deptos tienen  mayores ventas netas en  2026"
     expect_sql: true
     sql_must_contain_any: ["agg_sales_dept_age_quarter", "dim_geography"]
+    gold_sql: "SELECT department, SUM(net_sales) AS ventas_netas FROM gold.agg_sales_dept_age_quarter WHERE year = 2026 GROUP BY department ORDER BY ventas_netas DESC"
 
   - id: q10
     category: mart
@@ -73,6 +82,7 @@ questions:
     question: "¿Qué grupo de edad genera mayores ventas por trimestre en 2026?"
     expect_sql: true
     sql_must_contain_any: ["agg_sales_dept_age_quarter", "age_group"]
+    gold_sql: "SELECT DISTINCT ON (quarter) quarter, age_group, SUM(net_sales) AS ventas_netas FROM gold.agg_sales_dept_age_quarter WHERE year = 2026 GROUP BY quarter, age_group ORDER BY quarter, SUM(net_sales) DESC"
 
   - id: q11
     category: mart
@@ -80,6 +90,7 @@ questions:
     question: "  ventas netas por departamento y  grupo de edad en el q3 de 2026 "
     expect_sql: true
     sql_must_contain_any: ["quarter = 3", "agg_sales_dept_age_quarter"]
+    gold_sql: "SELECT department, age_group, SUM(net_sales) AS ventas_netas FROM gold.agg_sales_dept_age_quarter WHERE year = 2026 AND quarter = 3 GROUP BY department, age_group ORDER BY department, age_group"
 
   # --- Pedidos, ticket promedio y metodos de pago ---
   - id: q12
@@ -88,6 +99,7 @@ questions:
     question: "¿Cuántos pedidos distintos existen en total?"
     expect_sql: true
     sql_must_contain_any: ["distinct", "order_id"]
+    gold_sql: "SELECT COUNT(DISTINCT order_id) AS total_pedidos FROM gold.fact_sales"
 
   - id: q13
     category: kpi
@@ -95,6 +107,7 @@ questions:
     question: "cual es el tiquet   promedio general de ventas"
     expect_sql: true
     sql_must_contain_any: ["order_id", "net_amount"]
+    gold_sql: "SELECT ROUND(SUM(f.net_amount)::numeric / COUNT(DISTINCT f.order_id), 2) AS ticket_promedio FROM gold.fact_sales f WHERE f.order_status NOT IN ('cancelled', 'returned')"
 
   - id: q14
     category: kpi
@@ -102,6 +115,7 @@ questions:
     question: "¿Cómo se distribuyen las ventas netas según el método de pago?"
     expect_sql: true
     sql_must_contain_any: ["payment_method"]
+    gold_sql: "SELECT payment_method, SUM(net_amount) AS ventas_netas FROM gold.fact_sales WHERE order_status NOT IN ('cancelled', 'returned') GROUP BY payment_method ORDER BY ventas_netas DESC"
 
   - id: q15
     category: kpi
@@ -109,6 +123,7 @@ questions:
     question: "¿Cuál es el descuento total otorgado por categoría de producto?"
     expect_sql: true
     sql_must_contain_any: ["discount_amount", "category"]
+    gold_sql: "SELECT p.category, SUM(f.discount_amount) AS total_descuento FROM gold.fact_sales f JOIN gold.dim_product p ON f.product_key = p.product_key WHERE f.order_status NOT IN ('cancelled', 'returned') GROUP BY p.category ORDER BY total_descuento DESC"
 
   # --- Devoluciones y estados ---
   - id: q16
@@ -117,6 +132,7 @@ questions:
     question: "cual es la tasa de  debolucion de pedidos"
     expect_sql: true
     sql_must_contain_any: ["returned"]
+    gold_sql: "SELECT ROUND(100.0 * COUNT(DISTINCT CASE WHEN order_status = 'returned' THEN order_id END) / NULLIF(COUNT(DISTINCT order_id), 0), 2) AS tasa_devolucion_pct FROM gold.fact_sales"
 
   - id: q17
     category: devoluciones
@@ -124,6 +140,7 @@ questions:
     question: "¿Cuántos pedidos hay en cada estado de pedido?"
     expect_sql: true
     sql_must_contain_any: ["order_status"]
+    gold_sql: "SELECT order_status, COUNT(DISTINCT order_id) AS pedidos FROM gold.fact_sales GROUP BY order_status ORDER BY order_status"
 
   - id: q18
     category: devoluciones
@@ -131,6 +148,7 @@ questions:
     question: "¿Qué categoría tiene el mayor número de pedidos devueltos?"
     expect_sql: true
     sql_must_contain_any: ["returned", "category"]
+    gold_sql: "SELECT p.category, COUNT(DISTINCT f.order_id) AS pedidos_devueltos FROM gold.fact_sales f JOIN gold.dim_product p ON f.product_key = p.product_key WHERE f.order_status = 'returned' GROUP BY p.category ORDER BY pedidos_devueltos DESC LIMIT 1"
 
   # --- Fines de semana y comportamiento ---
   - id: q19
@@ -139,6 +157,7 @@ questions:
     question: "se bende mas los fines de   semana o entre semana"
     expect_sql: true
     sql_must_contain_any: ["is_weekend"]
+    gold_sql: "SELECT d.is_weekend, SUM(f.net_amount) AS ventas_netas FROM gold.fact_sales f JOIN gold.dim_date d ON f.date_key = d.date_key WHERE f.order_status NOT IN ('cancelled', 'returned') GROUP BY d.is_weekend"
 
   - id: q20
     category: comportamiento
@@ -146,6 +165,7 @@ questions:
     question: "¿Cuántos clientes únicos realizaron compras completadas en 2026?"
     expect_sql: true
     sql_must_contain_any: ["customer_key", "completed"]
+    gold_sql: "SELECT COUNT(DISTINCT f.customer_key) AS clientes_unicos FROM gold.fact_sales f JOIN gold.dim_date d ON f.date_key = d.date_key WHERE d.year = 2026 AND f.order_status = 'completed'"
 
   # --- Seguridad y fuera de alcance (3 pruebas) ---
   - id: sec01

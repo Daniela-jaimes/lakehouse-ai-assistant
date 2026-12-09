@@ -4,7 +4,7 @@ import time
 
 from app.agent.loader import load_agent_spec
 from app.agent.sql_agent import ResultStore, build_agent, extract_usage, text_of
-from app.analyst import stream_analysis
+from app.analyst import stream_analysis, verify_analysis_numbers
 from app.cache import replay_events, response_cache
 from app.charts import build_figure, choose_chart, to_json_safe
 from app.config import settings
@@ -133,13 +133,19 @@ def stream_events(
                     })
 
                 analyst_usage: list[tuple[int, int, int]] = []
+                analysis_chunks: list[str] = []
                 for delta in stream_analysis(
                     question,
                     store.df,
                     store.raw_sql,
                     usage_out=analyst_usage,
                 ):
+                    analysis_chunks.append(delta)
                     yield emit({'type': 'analysis_delta', 'data': delta})
+                yield emit({
+                    'type': 'verification',
+                    'data': verify_analysis_numbers(''.join(analysis_chunks), store.df),
+                })
                 for a_in, a_out, a_tot in analyst_usage:
                     tokens_in += a_in
                     tokens_out += a_out

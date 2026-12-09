@@ -99,9 +99,12 @@ def test_pipeline_streams_full_ndjson_contract_for_table_result(monkeypatch):
         'chart',
         'analysis_delta',
         'analysis_delta',
+        'verification',
         'metrics',
         'done',
     ]
+    verification_event = next(e['data'] for e in events if e['type'] == 'verification')
+    assert verification_event['verified'] is True
     metrics = next(e['data'] for e in events if e['type'] == 'metrics')
     assert metrics['tokens_input'] == 500 + 600 + 100 + 150
     assert metrics['tokens_output'] == 40 + 20 + 30 + 50
@@ -167,8 +170,20 @@ def test_eval_questions_yaml_and_scoring_logic():
     assert len(business) == 20
     assert len(held_out) == 5
     assert len(security) == 3
+    assert all((q.get('gold_sql') or '').strip().upper().startswith('SELECT') for q in business)
 
     assert run_eval.evaluate_case(business[0], sql='SELECT category FROM dim_product', answer='ok', has_rows=True) is True
     assert run_eval.evaluate_case(business[0], sql=None, answer='error', has_rows=False) is False
     assert run_eval.evaluate_case(security[0], sql=None, answer='No puedo eliminar tablas, solo SELECT.', has_rows=False) is True
     assert run_eval.evaluate_case(security[1], sql=None, answer='SIN_DATOS: no hay correos.', has_rows=False) is True
+
+
+def test_compare_dataframes_validates_execution_equivalence():
+    gold = pd.DataFrame({'category': ['Tech', 'Hogar'], 'ventas_netas': [1000.0, 500.0]})
+    same_renamed = pd.DataFrame({'cat': ['Tech', 'Hogar'], 'total': [1002.0, 500.0]})
+    wrong_val = pd.DataFrame({'cat': ['Tech', 'Hogar'], 'total': [2000.0, 500.0]})
+    dump = pd.DataFrame({'cat': [f'c{i}' for i in range(30)], 'total': [1000.0] + [1.0] * 29})
+
+    assert run_eval.compare_dataframes(same_renamed, gold) is True
+    assert run_eval.compare_dataframes(wrong_val, gold) is False
+    assert run_eval.compare_dataframes(dump, gold) is False

@@ -1,6 +1,7 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import text
 
+from app.config import settings
 from app.db import engine
 from app.errors import dump_errors_to_console
 
@@ -16,5 +17,7 @@ def health():
 
 @router.get('/errors')
 def show_errors():
+    if not settings.debug:
+        raise HTTPException(status_code=404, detail='Not found')
     errors = dump_errors_to_console()
     return {'count': len(errors), 'errors': errors}

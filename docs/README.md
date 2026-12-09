@@ -64,11 +64,11 @@ Evidencias de cada fase del proyecto **Asistente de analítica con IA sobre el L
 
 ![Frontend: diagrama animado de 3 capas y traza técnica en vivo](./evidence/12-frontend.png)
 
-**13. Frontend Mockup: KPIs, gráfica interactiva y panel de Hallazgos en COP**
+**13. Frontend: KPIs, gráfica interactiva y panel de Hallazgos en COP**
 
 ![Frontend: KPIs, gráfica interactiva y panel de Hallazgos en COP](./evidence/13-graficas-front.png)
 
-**14. Frontend Mockup: bloqueo de operación destructiva (`Borra la tabla fact_sales`)**
+**14. Frontend: bloqueo de operación destructiva (`Borra la tabla fact_sales`)**
 
 ![Frontend: bloqueo de operación destructiva](./evidence/14-borrar-tabla.png)
 

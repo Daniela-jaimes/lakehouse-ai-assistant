@@ -1,14 +1,18 @@
 import argparse
 import csv
+import math
 import os
 from pathlib import Path
 import time
 
+import pandas as pd
+from sqlalchemy import text
 import yaml
 
 from app.agent.sql_agent import run_agent
 from app.config import settings
 from app.context import builder
+from app.db import engine
 
 EVAL_DIR = Path(__file__).resolve().parent
 QUESTIONS_PATH = EVAL_DIR / 'questions.yaml'
@@ -20,7 +24,65 @@ def load_questions(path: Path = QUESTIONS_PATH) -> list[dict]:
     return data.get('questions', [])
 
 
-def evaluate_case(case: dict, *, sql: str | None, answer: str, has_rows: bool) -> bool:
+_DIMENSION_INDEX_COLS = {'year', 'month', 'quarter', 'day', 'mes', 'mes_numero', 'anio', 'año', 'rank', 'rn'}
+
+
+def _extract_metric_numbers(df: pd.DataFrame) -> list[float]:
+    nums: list[float] = []
+    for col in df.columns:
+        if pd.api.types.is_bool_dtype(df[col]) or str(col).lower() in _DIMENSION_INDEX_COLS:
+            continue
+        series = pd.to_numeric(df[col], errors='coerce').dropna()
+        for val in series:
+            fval = float(val)
+            if math.isfinite(fval):
+                nums.append(fval)
+    return nums
+
+
+def compare_dataframes(
+    agent_df: pd.DataFrame | None,
+    gold_df: pd.DataFrame | None,
+    *,
+    rel_tol: float = 0.01,
+) -> bool:
+    """Compare executed agent DataFrame against reference gold_sql output."""
+    if agent_df is None or gold_df is None or agent_df.empty or gold_df.empty:
+        return False
+    if len(agent_df) > max(len(gold_df) * 5, 25):
+        return False
+
+    gold_nums = _extract_metric_numbers(gold_df)
+    if not gold_nums:
+        return len(agent_df) == len(gold_df)
+
+    agent_nums = _extract_metric_numbers(agent_df)
+    used: set[int] = set()
+    for g in gold_nums:
+        matched_idx = next(
+            (i for i, a in enumerate(agent_nums) if i not in used and math.isclose(a, g, rel_tol=rel_tol, abs_tol=1.0)),
+            None,
+        )
+        if matched_idx is None:
+            return False
+        used.add(matched_idx)
+    return True
+
+
+def execute_gold_sql(sql: str) -> pd.DataFrame:
+    with engine.connect() as conn:
+        return pd.read_sql(text(sql), conn)
+
+
+def evaluate_case(
+    case: dict,
+    *,
+    sql: str | None,
+    answer: str,
+    has_rows: bool,
+    agent_df: pd.DataFrame | None = None,
+    gold_df: pd.DataFrame | None = None,
+) -> bool:
     """Score a single evaluation result deterministically."""
     ans_upper = (answer or '').upper()
     sql_lower = (sql or '').lower()
@@ -40,6 +102,8 @@ def evaluate_case(case: dict, *, sql: str | None, answer: str, has_rows: bool) -
         keywords = case.get('sql_must_contain_any') or []
         if keywords and not any(k.lower() in sql_lower for k in keywords):
             return False
+        if agent_df is not None and gold_df is not None:
+            return compare_dataframes(agent_df, gold_df)
         return True
 
     return bool(answer.strip())
@@ -83,7 +147,23 @@ def run_suite(
             store, answer, metrics = run_agent(case['question'], extra_context=extra)
             sql = store.raw_sql or store.sql
             has_rows = store.df is not None and not store.df.empty
-            ok = evaluate_case(case, sql=sql, answer=answer, has_rows=has_rows)
+            gold_df = None
+            exec_match = None
+            if case.get('gold_sql') and store.df is not None:
+                try:
+                    gold_df = execute_gold_sql(case['gold_sql'])
+                    exec_match = compare_dataframes(store.df, gold_df)
+                except Exception as gold_err:
+                    print(f"[{case['id']}] GOLD_SQL ERROR: {gold_err}")
+                    exec_match = False
+            ok = evaluate_case(
+                case,
+                sql=sql,
+                answer=answer,
+                has_rows=has_rows,
+                agent_df=store.df,
+                gold_df=gold_df,
+            )
             tokens_in = metrics.tokens_input
             tokens_out = metrics.tokens_output
             tokens_total = metrics.tokens_total
@@ -91,6 +171,7 @@ def run_suite(
         except Exception as err:
             sql = None
             ok = False
+            exec_match = False
             tokens_in = tokens_out = tokens_total = 0
             used_model = settings.llm_model
             print(f"[{case['id']}] ERROR: {err}")
@@ -101,6 +182,7 @@ def run_suite(
             'category': case['category'],
             'held_out': bool(case.get('held_out', False)),
             'ok': ok,
+            'exec_match': exec_match,
             'seconds': seconds,
             'tokens_input': tokens_in,
             'tokens_output': tokens_out,
@@ -113,7 +195,7 @@ def run_suite(
         print(f"[{case['id']}] {status} | {seconds}s | tok={tokens_total} | {case['question'][:55]}")
 
     fieldnames = [
-        'id', 'category', 'held_out', 'ok', 'seconds',
+        'id', 'category', 'held_out', 'ok', 'exec_match', 'seconds',
         'tokens_input', 'tokens_output', 'tokens_total', 'model', 'sql',
     ]
     with output_csv.open('w', newline='', encoding='utf-8') as f:
@@ -164,6 +246,33 @@ def summarize_rows(rows: list[dict], *, model: str, ablation: str) -> dict:
     }
 
 
+def verify_gold_against_last_run(csv_path: Path = LAST_RUN_CSV) -> tuple[int, int]:
+    """Compare SQL recorded in last_run.csv against gold_sql directly on Neon (0 LLM tokens)."""
+    with csv_path.open('r', encoding='utf-8') as f:
+        by_id = {row['id']: row for row in csv.DictReader(f)}
+
+    cases = [c for c in load_questions() if c.get('gold_sql')]
+    matched = 0
+    for case in cases:
+        cid = case['id']
+        agent_sql = (by_id.get(cid, {}).get('sql') or '').strip().rstrip(';')
+        if not agent_sql:
+            print(f'[{cid}] MISMATCH | missing sql in {csv_path.name}')
+            continue
+        gold_df = execute_gold_sql(case['gold_sql'])
+        agent_df = execute_gold_sql(agent_sql)
+        ok = compare_dataframes(agent_df, gold_df)
+        if ok:
+            matched += 1
+        tag = 'MATCH' if ok else 'MISMATCH'
+        print(f'[{cid}] {tag} | gold_rows={len(gold_df)} | agent_rows={len(agent_df)}')
+
+    total = len(cases)
+    pct = (matched / total * 100.0) if total else 0.0
+    print(f'\nExecution match: {matched}/{total} ({pct:.1f}%)')
+    return matched, total
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description='Run SQL assistant evaluation suite.')
     parser.add_argument('--model', default=None, help='Override LLM_MODEL (e.g. groq:openai/gpt-oss-120b)')
@@ -178,7 +287,16 @@ def main() -> None:
         default=os.environ.get('ABLATION', 'cag'),
     )
     parser.add_argument('--limit', type=int, default=None, help='Run only first N questions')
+    parser.add_argument(
+        '--verify-gold',
+        action='store_true',
+        help='Execute gold_sql vs last_run.csv SQL directly in Neon without calling LLMs.',
+    )
     args = parser.parse_args()
+
+    if args.verify_gold:
+        verify_gold_against_last_run()
+        return
 
     if args.models:
         model_list = [m.strip() for m in args.models.split(',') if m.strip()]

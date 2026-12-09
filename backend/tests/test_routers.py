@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 
+from fastapi import HTTPException
 import pytest
 
 from app.errors import RECENT_ERRORS, record_error
@@ -71,7 +72,15 @@ def test_ask_request_rejects_blank_only_input():
         AskRequest(question='     ')
 
 
-def test_errors_router_dumps_to_console(capsys):
+def test_errors_router_returns_404_when_debug_disabled(monkeypatch):
+    monkeypatch.setattr(health_router.settings, 'debug', False)
+    with pytest.raises(HTTPException) as exc:
+        health_router.show_errors()
+    assert exc.value.status_code == 404
+
+
+def test_errors_router_dumps_to_console(capsys, monkeypatch):
+    monkeypatch.setattr(health_router.settings, 'debug', True)
     RECENT_ERRORS.clear()
     record_error('validation', 'bad json', '/ask/sync')
 

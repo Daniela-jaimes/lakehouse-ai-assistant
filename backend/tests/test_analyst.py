@@ -74,3 +74,26 @@ def test_stream_analysis_falls_back_gracefully_on_llm_error(monkeypatch):
     text = ''.join(analyst.stream_analysis('ventas', df, 'SELECT 1'))
     assert 'resumen exacto' in text
     assert 'Tech' in text
+
+
+def test_verify_analysis_numbers_confirms_grounded_cop_and_percentages():
+    df = pd.DataFrame({
+        'category': ['Bebidas', 'Snacks'],
+        'net_sales': [1_200_000.0, 800_000.0],
+    })
+    text = (
+        '1. Bebidas lidera con $1.200.000 COP ($1,2 M), equivalentes al 60,0% del total '
+        '(muestra 20%).'
+    )
+    res = analyst.verify_analysis_numbers(text, df)
+    assert res['verified'] is True
+    assert res['checked'] >= 3
+    assert res['matched'] == res['checked']
+
+
+def test_verify_analysis_numbers_flags_invented_figure():
+    df = pd.DataFrame({'category': ['Bebidas'], 'net_sales': [1_200_000.0]})
+    res = analyst.verify_analysis_numbers('Las ventas fueron $999.000.000 COP.', df)
+    assert res['verified'] is False
+    assert res['checked'] == 1
+    assert res['matched'] == 0

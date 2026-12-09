@@ -79,6 +79,10 @@ describe('NDJSON parser and run reducer', () => {
     run = reduceRunEvent(run, { type: 'analysis_delta', data: 'Bebidas lidera ' });
     run = reduceRunEvent(run, { type: 'analysis_delta', data: 'con $188.000.000 COP.' });
     run = reduceRunEvent(run, {
+      type: 'verification',
+      data: { verified: true, checked: 1, matched: 1 },
+    });
+    run = reduceRunEvent(run, {
       type: 'metrics',
       data: {
         tokens_input: 900,
@@ -93,6 +97,7 @@ describe('NDJSON parser and run reducer', () => {
 
     expect(run.status).toBe('done');
     expect(run.analysisText).toBe('Bebidas lidera con $188.000.000 COP.');
+    expect(run.verification?.verified).toBe(true);
     expect(run.flow.charts).toBe('done');
     expect(run.flow.analyst).toBe('done');
 

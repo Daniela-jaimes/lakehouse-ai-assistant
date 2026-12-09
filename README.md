@@ -2,7 +2,7 @@
 
 Proyecto final de **Bases de Datos II**. Un asistente que responde preguntas de negocio en español sobre la capa **Gold** del Lakehouse: genera `SELECT` validados con `sqlglot`, los ejecuta en Neon con un rol de solo lectura, selecciona una gráfica Plotly y transmite el análisis paso a paso en streaming NDJSON.
 
-> **Estado:** Proyecto completo listo para entrega — backend (Fases 0 a 7, **96 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación y benchmark multi-modelo en vivo con **23/23 · 100 %** en `cag_rag`), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, **8 pruebas unitarias pasando**, ver [frontend/README.md](frontend/README.md)), `docker-compose.yml` probado en vivo con ambos servicios y evidencias `01`–`17`.
+> **Estado:** Proyecto al **100 % para sustentación final** — backend (**100 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación en vivo con **23/23 · 100 %** en `cag_rag`, validación por ejecución `gold_sql` en Neon **19/20 · 95,0 %** y verificación automática de cifras), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, **8 pruebas unitarias pasando**), CI en GitHub Actions (`.github/workflows/ci.yml`), `docker-compose.yml` probado en vivo con ambos servicios y evidencias `01`–`17`.
 
 ---
 
@@ -80,12 +80,13 @@ Los secretos viven en archivos ignorados por Git (`.env` en raíz solo con `DATA
 | `table` | `{ columns, rows, total_rows }` | Pestaña Tabla + exportar CSV |
 | `chart` | `{ spec, figure }` | Pestaña Gráfica (`plotly.js-basic-dist-min`) |
 | `analysis_delta` | `string` | Texto del análisis humanizado en streaming |
+| `verification` | `{ verified, checked, matched }` | Insignia «Cifras verificadas» contra el DataFrame real |
 | `answer` | `string` | Respuesta directa (`SIN_DATOS` o consultas sin tabla) |
 | `metrics` | `{ tokens_input, tokens_output, tokens_total, elapsed_ms, model, cached }` | Pie de respuesta y evaluación |
 | `error` | `{ code, message }` | Banner de error con botón reintentar |
 | `done` | `{}` | Desbloquear input |
 
-Endpoints adicionales: `POST /ask/sync`, `GET /health`, `DELETE /cache` (opcional `?question=...`), `GET /errors` (depuración local).
+Endpoints adicionales: `POST /ask/sync`, `GET /health`, `DELETE /cache` (opcional `?question=...`), `GET /errors` (protegido por `DEBUG=true`; devuelve `404` por defecto).
 
 ---
 
@@ -126,6 +127,8 @@ cd backend
 | `cag_rag` (CAG + `rag.knowledge` pgvector 384d) | **100.0 % (23/23)** | **100.0 % (5/5)** | **15.35** | **2.685** *(in 2.473 / out 212)* |
 
 > **Análisis de fallos (ablación):** en `baseline` falló únicamente `q13` (*«cual es el tiquet   promedio general de ventas»*), porque el agente consultó el mart agregado `agg_sales_dept_age_quarter` en lugar de calcular `SUM(net_amount) / COUNT(DISTINCT order_id)` sobre `fact_sales`. Tanto `cag` como `cag_rag` corrigieron `q13` alcanzando **23/23 (100.0 %)**, con **5/5** en *held-out* y **3/3** en seguridad aun con las 10 preguntas con errores ortográficos y espacios de más.
+
+> **Validación por ejecución contra `gold_sql` en Neon (`--verify-gold`):** **19/20 (95,0 %)** coinciden numéricamente entre el SQL del agente (`last_run.csv`) y el SQL de referencia en `eval/questions.yaml` (`q10` devolvió el desglose completo de 28 filas `trimestre × edad` ordenado en lugar de restringir a 4 filas con `DISTINCT ON (quarter)`). Comando reproducible: `.\.venv\Scripts\python.exe -m eval.run_eval --verify-gold`.
 
 ### Comparativa multi-modelo (`--models`, `cag_rag`, `--limit 10`)
 
@@ -169,20 +172,20 @@ lakehouse-ai-assistant/
 │   ├── rag/knowledge.yaml           # 25 ejemplos SQL + 7 términos de glosario (0 solapamiento eval)
 │   ├── eval/                        # questions.yaml (20 + 3 seguridad) y run_eval.py
 │   ├── scripts/                     # load_gold.py, test_readonly.py, maintain_embeddings.py
-│   ├── tests/                       # 96 pruebas unitarias offline + test_llm.py (@integration)
+│   ├── tests/                       # 100 pruebas unitarias offline + test_llm.py (@integration)
 │   ├── requirements.txt
 │   └── Dockerfile
-├── frontend/                        # Interfaz en React + Vite + TypeScript + Plotly (ver frontend/README.md)
+├── frontend/                        # Interfaz en React + Vite + TypeScript + Plotly
 │   ├── src/
 │   │   ├── api/client.ts            # Cliente NDJSON (POST /ask), /health y DELETE /cache
-│   │   ├── types/stream.ts          # Tipos de los 13 eventos NDJSON y reducer del flujo
+│   │   ├── types/stream.ts          # Tipos de los 14 eventos NDJSON y reducer del flujo
 │   │   ├── utils/format.ts          # Formateo COP, KPIs dinámicos y exportación CSV (UTF-8 BOM)
 │   │   ├── components/              # Sidebar, PromptBar, ArchitectureFlow, KpiStrip, ResultsPanel, HatchedBarChart, PlotlyChart, InsightsPanel
 │   │   ├── styles/                  # tokens.css y app.css (paleta piedra/blanco/carbón + responsive)
 │   │   └── __tests__/stream.test.ts # 8 pruebas unitarias con Vitest
 │   ├── Dockerfile                   # Build multi-stage Node -> Nginx
-│   ├── nginx.conf                   # Proxy /api/ sin buffering para streaming NDJSON
-│   └── README.md                    # Documentación detallada de widgets, funciones y estilos
+│   └── nginx.conf                   # Proxy /api/ sin buffering + cabeceras de seguridad
+├── .github/workflows/ci.yml         # CI automático: pytest backend + vitest/build frontend
 ├── sql/                             # 01_schema.sql, 02_roles.sql, 03_rag.sql
 ├── docs/                            # architecture.svg, README.md y evidence/
 ├── docker-compose.yml
@@ -235,11 +238,10 @@ npm install
 npm run dev
 ```
 - Interfaz web: <http://127.0.0.1:5173> (se conecta automáticamente a FastAPI en `http://127.0.0.1:8000`; configurable con `VITE_API_URL`).
-- Documentación completa de componentes y funciones: [frontend/README.md](frontend/README.md).
 
-### 5. Pruebas unitarias (offline, sin gastar cuota)
+### 5. Pruebas unitarias y CI (offline, sin gastar cuota)
 ```powershell
-# Backend (96 pruebas)
+# Backend (100 pruebas)
 cd backend
 pytest -q -m "not integration"
 
@@ -248,6 +250,7 @@ cd ../frontend
 npm test
 npm run build
 ```
+Además, `.github/workflows/ci.yml` ejecuta ambas suites automáticamente en cada `push` o `pull_request`.
 
 ### 6. Docker Compose
 ```powershell

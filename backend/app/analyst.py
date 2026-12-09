@@ -1,5 +1,7 @@
 from collections.abc import Iterator
 from decimal import Decimal
+import math
+import re
 
 import pandas as pd
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -41,6 +43,93 @@ def summarize_df(df: pd.DataFrame, max_rows: int = 20) -> str:
     preview = df.head(preview_limit).to_markdown(index=False, floatfmt=',.2f')
     lines.append(f'\nPrimeras {min(len(df), preview_limit)} filas:\n{preview}')
     return '\n'.join(lines)
+
+
+_NON_METRIC_COLS = {'year', 'month', 'quarter', 'day', 'anio', 'año', 'mes', 'mes_numero'}
+_NUMBER_RE = re.compile(
+    r'(\$)?\s*(\d[\d.,]*)\s*(%|(?:mil\s+millones|millones|mill[oó]n|MM|[kMB]|COP)\b)?',
+    re.IGNORECASE,
+)
+
+
+def _parse_colombian_number(raw: str, suffix: str | None) -> float | None:
+    cleaned = raw.strip().rstrip('.,')
+    if not cleaned:
+        return None
+    if '.' in cleaned and ',' in cleaned:
+        if cleaned.rfind(',') > cleaned.rfind('.'):
+            cleaned = cleaned.replace('.', '').replace(',', '.')
+        else:
+            cleaned = cleaned.replace(',', '')
+    elif '.' in cleaned:
+        if re.fullmatch(r'\d{1,3}(?:\.\d{3})+', cleaned):
+            cleaned = cleaned.replace('.', '')
+    elif ',' in cleaned:
+        if re.fullmatch(r'\d{1,3}(?:,\d{3})+', cleaned):
+            cleaned = cleaned.replace(',', '')
+        else:
+            cleaned = cleaned.replace(',', '.')
+    try:
+        value = float(cleaned)
+    except ValueError:
+        return None
+    sfx = ' '.join((suffix or '').lower().split())
+    if sfx == 'k':
+        value *= 1e3
+    elif sfx in {'m', 'millon', 'millón', 'millones'}:
+        value *= 1e6
+    elif sfx in {'b', 'mm', 'mil millones'}:
+        value *= 1e9
+    return value if math.isfinite(value) else None
+
+
+def verify_analysis_numbers(text: str, df: pd.DataFrame | None) -> dict:
+    """Verify figures cited in written analysis against the executed DataFrame."""
+    if df is None or df.empty or not text or not text.strip():
+        return {'verified': False, 'checked': 0, 'matched': 0}
+
+    grounded: list[float] = [float(len(df))]
+    for col in df.columns:
+        if pd.api.types.is_bool_dtype(df[col]):
+            continue
+        series = pd.to_numeric(df[col], errors='coerce').dropna()
+        vals = [float(v) for v in series if math.isfinite(float(v))]
+        if not vals:
+            continue
+        grounded.extend(vals)
+        if _is_id_column(col) or str(col).lower() in _NON_METRIC_COLS:
+            continue
+        col_sum = sum(vals)
+        col_mean = col_sum / len(vals)
+        grounded.extend([col_sum, col_mean, min(vals), max(vals)])
+        if col_sum != 0:
+            for v in vals:
+                grounded.append(v / col_sum * 100.0)
+                grounded.append(v / col_sum)
+        if len(vals) >= 2 and vals[1] != 0:
+            grounded.extend([vals[0] - vals[1], (vals[0] - vals[1]) / vals[1] * 100.0, vals[0] / vals[1]])
+
+    scrubbed = re.sub(r'\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b', ' ', text)
+    checked = 0
+    matched = 0
+    for match in _NUMBER_RE.finditer(scrubbed):
+        has_currency = bool(match.group(1))
+        suffix = (match.group(3) or '').strip()
+        sfx_low = suffix.lower()
+        val = _parse_colombian_number(match.group(2), suffix)
+        if val is None:
+            continue
+        has_scale = sfx_low in {'k', 'm', 'b', 'mm', 'millon', 'millón', 'millones', 'mil millones'}
+        if not has_currency and sfx_low != '%' and not has_scale:
+            if 2020 <= val <= 2035 or val < 100:
+                continue
+        if not has_currency and sfx_low == '%' and math.isclose(val, 20.0, abs_tol=0.01):
+            continue
+        checked += 1
+        if any(math.isclose(val, g, rel_tol=0.02, abs_tol=1.0) for g in grounded):
+            matched += 1
+
+    return {'verified': checked > 0 and matched == checked, 'checked': checked, 'matched': matched}
 
 
 def _chunk_text(chunk) -> str:

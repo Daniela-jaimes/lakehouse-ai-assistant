@@ -11,6 +11,7 @@ export type StreamEvent =
   | { type: 'table'; data: { columns: string[]; rows: Record<string, unknown>[]; total_rows: number } }
   | { type: 'chart'; data: { spec: ChartSpec; figure: PlotlyFigure } }
   | { type: 'analysis_delta'; data: string }
+  | { type: 'verification'; data: VerificationResult }
   | { type: 'answer'; data: string }
   | { type: 'metrics'; data: Metrics }
   | { type: 'error'; data: { code: string; message: string } }
@@ -37,6 +38,12 @@ export interface Metrics {
   elapsed_ms: number;
   model: string;
   cached: boolean;
+}
+
+export interface VerificationResult {
+  verified: boolean;
+  checked: number;
+  matched: number;
 }
 
 export interface ContextInfo {
@@ -91,6 +98,7 @@ export interface QueryRun {
   table: TablePayload | null;
   chart: { spec: ChartSpec; figure: PlotlyFigure } | null;
   analysisText: string;
+  verification: VerificationResult | null;
   directAnswer: string | null;
   metrics: Metrics | null;
   error: { code: string; message: string } | null;
@@ -121,6 +129,7 @@ export function createEmptyRun(id: string, question: string): QueryRun {
     table: null,
     chart: null,
     analysisText: '',
+    verification: null,
     directAnswer: null,
     metrics: null,
     error: null,
@@ -241,6 +250,12 @@ export function reduceRunEvent(run: QueryRun, event: StreamEvent): QueryRun {
           charts: run.chart ? 'done' : run.flow.charts === 'active' ? 'skipped' : run.flow.charts,
           analyst: 'active',
         },
+      };
+
+    case 'verification':
+      return {
+        ...run,
+        verification: event.data,
       };
 
     case 'answer':
