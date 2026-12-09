@@ -19,6 +19,8 @@ jobs:
       - run: pytest -q -m "not integration"
         env:
           DATABASE_URL_RO: postgresql+psycopg://agent_ro:test@localhost:5432/neondb
+          GROQ_API_KEY_1: test-groq-key
+          GOOGLE_API_KEY_1: test-google-key
 
   frontend:
     runs-on: ubuntu-latest
