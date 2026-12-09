@@ -1,26 +1,32 @@
 :root {
-  /* Palette anchored to Image 2 (warm stone, crisp white, deep carbon black) */
-  --bg-canvas: #f3f3ef;
-  --bg-surface: #ffffff;
-  --bg-surface-muted: #eaeae4;
-  --bg-surface-hover: #e2e2db;
+  /* Palette: Black, Ice-White & Deep Navy */
+  --bg-canvas: #eef2f7;
+  --bg-surface: #f5f8fc;
+  --bg-surface-muted: #e7eef6;
+  --bg-surface-hover: #dbe5f0;
 
-  /* High-contrast carbon dark surface (sidebar, primary CTA, inverted KPI) */
-  --bg-obsidian: #111210;
-  --bg-obsidian-soft: #1b1c19;
-  --bg-obsidian-hover: #252722;
-  --border-obsidian: #2a2c27;
+  /* High-contrast black & deep navy surfaces */
+  --bg-obsidian: #0b0d10;
+  --bg-obsidian-soft: #131820;
+  --bg-obsidian-hover: #1b2432;
+  --border-obsidian: #222d3d;
+
+  /* Brand deep navy */
+  --navy-deep: #0f294a;
+  --navy-mid: #1e3a5f;
+  --navy-soft: #ebf0f7;
+  --navy-border: #c5d4e8;
 
   /* Text hierarchy (>= 4.5:1 contrast across surfaces) */
-  --text-primary: #141513;
-  --text-secondary: #4e504b;
-  --text-muted: #6c6e68;
-  --text-on-dark: #f7f7f4;
-  --text-on-dark-muted: #a8aba3;
+  --text-primary: #0b0d10;
+  --text-secondary: #374355;
+  --text-muted: #5d6b7e;
+  --text-on-dark: #ffffff;
+  --text-on-dark-muted: #9aa7b8;
 
   /* Borders & Hairlines */
-  --border-subtle: #e2e2dc;
-  --border-strong: #cfcfc7;
+  --border-subtle: #dde4ed;
+  --border-strong: #c2cedd;
 
   /* Semantic accents (restrained — state only) */
   --accent-positive: #15803d;
@@ -35,8 +41,12 @@
 
   --accent-active: #111210;
   --accent-pulse: #16a34a;
-  --accent-amber: #a16207;
-  --accent-amber-bg: #fef7e0;
+  --accent-amber: #b45309;
+  --accent-amber-bg: #fef3c7;
+  --accent-blue: #1d4ed8;
+  --accent-blue-bg: #eff6ff;
+  --accent-teal: #0f766e;
+  --accent-teal-bg: #f0fdfa;
 
   /* Typography */
   --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;

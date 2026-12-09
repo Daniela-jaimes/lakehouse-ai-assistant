@@ -14,6 +14,8 @@ import { formatDuration, formatModelName } from '../utils/format';
 
 interface InsightsPanelProps {
   run: QueryRun;
+  canRecalculate?: boolean;
+  showMetrics?: boolean;
   onRetry: (bypassCache: boolean) => void;
 }
 
@@ -278,7 +280,12 @@ function renderStructuredAnalysis(rawText: string): ReactNode {
   });
 }
 
-export function InsightsPanel({ run, onRetry }: InsightsPanelProps) {
+export function InsightsPanel({
+  run,
+  canRecalculate = false,
+  showMetrics = true,
+  onRetry,
+}: InsightsPanelProps) {
   const bodyText = run.analysisText || run.directAnswer || '';
   const isSinDatos = bodyText.trim().toUpperCase().startsWith('SIN_DATOS');
   const cleanText = isSinDatos ? bodyText.replace(/^SIN_DATOS:\s*/i, '') : bodyText;
@@ -294,7 +301,7 @@ export function InsightsPanel({ run, onRetry }: InsightsPanelProps) {
           <h2 className="panel-heading">Hallazgos</h2>
         </div>
 
-        {run.status === 'done' && (
+        {run.status === 'done' && canRecalculate && (
           <button
             type="button"
             className="btn-ghost-sm"
@@ -353,7 +360,7 @@ export function InsightsPanel({ run, onRetry }: InsightsPanelProps) {
         )}
       </div>
 
-      {run.metrics && (
+      {showMetrics && run.metrics && (
         <footer className="insights-footer tabular-nums">
           <span className="metric-chip">
             <CheckCircle2 size={12} strokeWidth={2} />

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseNdjsonChunk } from '../api/client';
+import { authenticate } from '../auth/session';
 import { computeBarStats } from '../components/HatchedBarChart';
 import { parseAnalysisBlocks } from '../components/InsightsPanel';
+import { pickDailyQuestions } from '../components/PromptBar';
 import { createEmptyRun, reduceRunEvent } from '../types/stream';
 import { buildCsvContent, deriveKpis, formatCompactCOP } from '../utils/format';
 
@@ -181,5 +183,30 @@ describe('formatters and CSV export', () => {
         ['Bolívar', '$89.482.812.190 COP'],
       ],
     });
+  });
+
+  it('picks 4 daily questions deterministically per day and rotates across days', () => {
+    const dayA1 = pickDailyQuestions(new Date(2026, 11, 9));
+    const dayA2 = pickDailyQuestions(new Date(2026, 11, 9));
+    const dayB = pickDailyQuestions(new Date(2026, 11, 10));
+
+    expect(dayA1).toHaveLength(4);
+    expect(dayA1.filter((q) => q.kind === 'security')).toHaveLength(1);
+    expect(dayA1).toEqual(dayA2);
+    expect(dayA1.map((q) => q.text)).not.toEqual(dayB.map((q) => q.text));
+  });
+
+  it('authenticates admin and user demo roles and rejects invalid credentials', () => {
+    expect(authenticate('Admin', 'admin123')).toEqual({
+      username: 'admin',
+      displayName: 'Administrador',
+      role: 'admin',
+    });
+    expect(authenticate('usuario', 'user123')).toEqual({
+      username: 'usuario',
+      displayName: 'Usuario Analista',
+      role: 'user',
+    });
+    expect(authenticate('admin', 'wrong')).toBeNull();
   });
 });

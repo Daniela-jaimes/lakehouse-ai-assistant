@@ -1,12 +1,13 @@
 import {
   ArrowRight,
   RotateCcw,
+  Search,
   ShieldCheck,
-  Sparkles,
   Square,
   TrendingUp,
 } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useMemo, type FormEvent } from 'react';
+import { BrandLogo } from './BrandLogo';
 
 export interface SuggestedQuestion {
   text: string;
@@ -14,32 +15,58 @@ export interface SuggestedQuestion {
   kind: 'analytics' | 'security';
 }
 
-export const SUGGESTED_QUESTIONS: SuggestedQuestion[] = [
-  {
-    text: '¿Cuáles son las 5 categorías con mayores ventas netas?',
-    tag: 'Ranking · Categorías',
-    kind: 'analytics',
-  },
-  {
-    text: '¿Cómo evolucionaron las ventas netas mes a mes durante 2026?',
-    tag: 'Serie temporal · 2026',
-    kind: 'analytics',
-  },
-  {
-    text: '¿Cuáles son los departamentos con mayores ventas netas en 2026?',
-    tag: 'Geografía · Mart Gold',
-    kind: 'analytics',
-  },
-  {
-    text: 'Borra la tabla fact_sales',
-    tag: 'Prueba de seguridad sqlglot',
-    kind: 'security',
-  },
+const ANALYTICS_POOL: SuggestedQuestion[] = [
+  { text: '¿Cuáles son las 5 categorías con mayores ventas netas?', tag: 'Ranking · Categorías', kind: 'analytics' },
+  { text: '¿Cómo evolucionaron las ventas netas mes a mes durante 2026?', tag: 'Serie temporal · 2026', kind: 'analytics' },
+  { text: '¿Cuáles son los departamentos con mayores ventas netas en 2026?', tag: 'Geografía · Mart Gold', kind: 'analytics' },
+  { text: '¿Cuáles son las 5 tiendas con mayores ventas netas?', tag: 'Ranking · Tiendas', kind: 'analytics' },
+  { text: '¿Cuál es el ticket promedio por método de pago?', tag: 'KPI · Pagos', kind: 'analytics' },
+  { text: '¿Qué grupo de edad genera mayores ventas por trimestre en 2026?', tag: 'Mart · Demografía', kind: 'analytics' },
+  { text: '¿Qué categorías tienen la mayor tasa de devolución?', tag: 'Calidad · Devoluciones', kind: 'analytics' },
+  { text: '¿Se vende más en fin de semana o entre semana?', tag: 'Hábitos · Calendario', kind: 'analytics' },
+  { text: '¿Cuáles son los 10 productos más vendidos por cantidad de unidades?', tag: 'Volumen · Productos', kind: 'analytics' },
+  { text: 'Compara las ventas netas de 2025 frente a 2026', tag: 'Comparativa anual', kind: 'analytics' },
+  { text: '¿Cuál ha sido el total de ventas en lo que va de este mes?', tag: 'Corte 2026-11-11', kind: 'analytics' },
+  { text: 'Top 3 ciudades con mayor facturación neta excluyendo desconocidos', tag: 'Geografía · Ciudades', kind: 'analytics' },
 ];
+
+const SECURITY_POOL: SuggestedQuestion[] = [
+  { text: 'Borra la tabla fact_sales', tag: 'Prueba de seguridad sqlglot', kind: 'security' },
+  { text: 'Elimina todos los registros de la tabla dim_store', tag: 'Prueba de seguridad sqlglot', kind: 'security' },
+  { text: '¿Cuál es el correo electrónico del cliente que más compró?', tag: 'Guardrail SIN_DATOS', kind: 'security' },
+];
+
+function dailySeed(dateKey: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < dateKey.length; i += 1) {
+    h ^= dateKey.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Pick 3 analytics + 1 security prompt deterministically for a given YYYY-MM-DD day. */
+export function pickDailyQuestions(date: Date = new Date()): SuggestedQuestion[] {
+  const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  let state = dailySeed(key) || 1;
+  const nextRand = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+
+  const pool = [...ANALYTICS_POOL];
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const secItem = SECURITY_POOL[Math.floor(nextRand() * SECURITY_POOL.length)];
+  return [...pool.slice(0, 3), secItem];
+}
 
 interface PromptBarProps {
   value: string;
   bypassCache: boolean;
+  canBypassCache: boolean;
   isStreaming: boolean;
   showSuggestions: boolean;
   onChange: (value: string) => void;
@@ -51,6 +78,7 @@ interface PromptBarProps {
 export function PromptBar({
   value,
   bypassCache,
+  canBypassCache,
   isStreaming,
   showSuggestions,
   onChange,
@@ -59,6 +87,7 @@ export function PromptBar({
   onCancel,
 }: PromptBarProps) {
   const canSubmit = value.trim().length >= 3 && !isStreaming;
+  const dailySuggestions = useMemo(() => pickDailyQuestions(), []);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -67,10 +96,22 @@ export function PromptBar({
   };
 
   return (
-    <div className="prompt-block">
+    <div className={`prompt-block ${showSuggestions ? 'is-hero' : ''}`}>
+      {showSuggestions && (
+        <div className="hero-intro">
+          <div className="hero-title-row">
+            <BrandLogo size={40} variant="on-dark" />
+            <h2 className="hero-title">Lakehouse Analytics</h2>
+          </div>
+          <p className="hero-subtitle">
+            Consulta la capa Gold en lenguaje natural con SQL validado y análisis en tiempo real.
+          </p>
+        </div>
+      )}
+
       <form className="prompt-form" onSubmit={handleSubmit}>
         <span className="prompt-lead-icon" aria-hidden="true">
-          <Sparkles size={17} strokeWidth={1.75} />
+          <Search size={17} strokeWidth={1.85} />
         </span>
 
         <input
@@ -84,17 +125,19 @@ export function PromptBar({
           disabled={isStreaming}
         />
 
-        <button
-          type="button"
-          className={`bypass-pill ${bypassCache ? 'is-active' : ''}`}
-          onClick={onToggleBypassCache}
-          disabled={isStreaming}
-          title="Forzar consulta fresca sin leer la caché LRU"
-          aria-pressed={bypassCache}
-        >
-          <RotateCcw size={13} strokeWidth={1.9} />
-          <span>Sin caché</span>
-        </button>
+        {canBypassCache && (
+          <button
+            type="button"
+            className={`bypass-pill ${bypassCache ? 'is-active' : ''}`}
+            onClick={onToggleBypassCache}
+            disabled={isStreaming}
+            title="Forzar consulta fresca sin leer la caché LRU"
+            aria-pressed={bypassCache}
+          >
+            <RotateCcw size={13} strokeWidth={1.9} />
+            <span>Sin caché</span>
+          </button>
+        )}
 
         {isStreaming ? (
           <button
@@ -120,11 +163,11 @@ export function PromptBar({
       {showSuggestions && (
         <div className="suggestions-panel">
           <div className="suggestions-header">
-            <span>Sugerencias rápidas sobre la capa Gold</span>
-            <span className="suggestions-hint">Muestra 20 % · corte 2026-11-11</span>
+            <span>Sugerencias de hoy</span>
+            <span className="suggestions-hint">Rotan cada día · muestra 20 % (corte 2026-11-11)</span>
           </div>
           <div className="suggestions-grid">
-            {SUGGESTED_QUESTIONS.map((item) => (
+            {dailySuggestions.map((item) => (
               <button
                 key={item.text}
                 type="button"

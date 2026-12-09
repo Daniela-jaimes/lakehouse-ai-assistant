@@ -297,21 +297,21 @@ export function HatchedBarChart({
               patternUnits="userSpaceOnUse"
               patternTransform="rotate(45)"
             >
-              <rect width="8" height="8" fill="#f0f0ec" />
+              <rect width="8" height="8" fill="#eef1f6" />
               <line
                 x1="0"
                 y1="0"
                 x2="0"
                 y2="8"
-                stroke="#d4d5ce"
+                stroke="#cbd5e1"
                 strokeWidth="3.2"
               />
             </pattern>
 
             <linearGradient id={`active-bar-${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#858781" />
-              <stop offset="45%" stopColor="#353632" />
-              <stop offset="100%" stopColor="#111210" />
+              <stop offset="0%" stopColor="#1e3a5f" />
+              <stop offset="52%" stopColor="#0f233d" />
+              <stop offset="100%" stopColor="#0b0d10" />
             </linearGradient>
           </defs>
 
@@ -425,8 +425,8 @@ export function HatchedBarChart({
                 width={avgPillW}
                 height={24}
                 rx={7}
-                fill="#e9e9e4"
-                stroke="#dcdcd5"
+                fill="#ebf0f7"
+                stroke="#b8c9df"
                 strokeWidth="1"
               />
               <text

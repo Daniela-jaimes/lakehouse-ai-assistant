@@ -9,6 +9,24 @@ export interface HealthResult {
   status: string;
 }
 
+export interface BackendErrorEntry {
+  timestamp: string;
+  source: string;
+  context: string;
+  error: string;
+}
+
+export async function fetchBackendErrors(): Promise<{
+  count: number;
+  errors: BackendErrorEntry[];
+}> {
+  const res = await fetch(`${API_BASE_URL}/errors`, { method: 'GET' });
+  if (!res.ok) {
+    throw new Error(`No se pudieron cargar los errores (HTTP ${res.status})`);
+  }
+  return (await res.json()) as { count: number; errors: BackendErrorEntry[] };
+}
+
 export async function checkHealth(signal?: AbortSignal): Promise<HealthResult> {
   try {
     const res = await fetch(`${API_BASE_URL}/health`, {

@@ -1,43 +1,65 @@
 import {
+  AlertTriangle,
   Database,
   History,
+  LogOut,
+  PanelLeftClose,
   Plus,
   RefreshCw,
+  Shield,
   Trash2,
+  User,
   X,
 } from 'lucide-react';
 import type { HealthResult } from '../api/client';
+import type { AuthSession } from '../auth/session';
 import type { QueryRun } from '../types/stream';
+import { BrandLogo } from './BrandLogo';
 
 interface SidebarProps {
+  session: AuthSession;
   history: QueryRun[];
   activeId: string | null;
   health: HealthResult;
   checkingHealth: boolean;
   cacheMessage: string | null;
+  errorsOpen: boolean;
+  errorsCount: number | null;
+  collapsed: boolean;
   mobileOpen: boolean;
+  onToggleCollapse: () => void;
   onCloseMobile: () => void;
   onNewQuestion: () => void;
   onSelectRun: (id: string) => void;
   onDeleteRun: (id: string) => void;
   onRefreshHealth: () => void;
   onClearCache: () => void;
+  onToggleErrors: () => void;
+  onLogout: () => void;
 }
 
 export function Sidebar({
+  session,
   history,
   activeId,
   health,
   checkingHealth,
   cacheMessage,
+  errorsOpen,
+  errorsCount,
+  collapsed,
   mobileOpen,
+  onToggleCollapse,
   onCloseMobile,
   onNewQuestion,
   onSelectRun,
   onDeleteRun,
   onRefreshHealth,
   onClearCache,
+  onToggleErrors,
+  onLogout,
 }: SidebarProps) {
+  const isAdmin = session.role === 'admin';
   return (
     <>
       {mobileOpen && (
@@ -47,25 +69,27 @@ export function Sidebar({
           aria-hidden="true"
         />
       )}
-      <aside className={`sidebar ${mobileOpen ? 'is-open' : ''}`} aria-label="Navegación e historial">
+      <aside
+        className={`sidebar ${collapsed ? 'is-collapsed' : ''} ${mobileOpen ? 'is-open' : ''}`}
+        aria-label="Navegación e historial"
+      >
         <div className="sidebar-top">
           <div className="brand">
-            <div className="brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M4 16.5L12 20.5L20 16.5M4 12L12 16L20 12M12 3.5L4 7.5L12 11.5L20 7.5L12 3.5Z"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
+            <BrandLogo size={34} variant="on-dark" />
             <div className="brand-copy">
-              <span className="brand-name">Lakehouse AI</span>
-              <span className="brand-meta">Modelo Gold · Neon</span>
+              <span className="brand-name">Lakehouse Gold</span>
+              <span className="brand-meta">Analítica · Neon</span>
             </div>
           </div>
+          <button
+            type="button"
+            className="sidebar-toggle-btn"
+            onClick={onToggleCollapse}
+            aria-label="Ocultar menú lateral"
+            title="Ocultar menú"
+          >
+            <PanelLeftClose size={17} strokeWidth={1.75} />
+          </button>
           <button
             type="button"
             className="sidebar-close-btn"
@@ -149,33 +173,83 @@ export function Sidebar({
               <span className={`health-dot ${health.ok ? 'is-online' : 'is-offline'}`} />
               <div className="connection-text">
                 <span className="connection-title">
-                  {health.ok ? 'Datos conectados' : 'API sin conexión'}
+                  {isAdmin
+                    ? health.ok
+                      ? 'Datos conectados'
+                      : 'API sin conexión'
+                    : health.ok
+                      ? 'Asistente en línea'
+                      : 'Asistente sin conexión'}
                 </span>
-                <span className="connection-sub">
-                  {health.ok ? 'Neon · rol agent_ro' : 'Inicia FastAPI en :8000'}
-                </span>
+                {isAdmin && (
+                  <span className="connection-sub">
+                    {health.ok ? 'Neon · rol agent_ro' : 'Inicia FastAPI en :8000'}
+                  </span>
+                )}
               </div>
-              <button
-                type="button"
-                className="icon-btn-dark"
-                onClick={onRefreshHealth}
-                disabled={checkingHealth}
-                aria-label="Verificar conexión con Neon"
-                title="Verificar conexión"
-              >
-                <RefreshCw size={14} className={checkingHealth ? 'spin' : ''} />
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="icon-btn-dark"
+                  onClick={onRefreshHealth}
+                  disabled={checkingHealth}
+                  aria-label="Verificar conexión con Neon"
+                  title="Verificar conexión"
+                >
+                  <RefreshCw size={14} className={checkingHealth ? 'spin' : ''} />
+                </button>
+              )}
             </div>
           </div>
 
-          <button
-            type="button"
-            className="sidebar-action-btn"
-            onClick={onClearCache}
-          >
-            <Database size={14} strokeWidth={1.75} />
-            <span>{cacheMessage || 'Limpiar caché LRU'}</span>
-          </button>
+          {isAdmin && (
+            <>
+              <button
+                type="button"
+                className="sidebar-action-btn"
+                onClick={onClearCache}
+              >
+                <Database size={14} strokeWidth={1.75} />
+                <span>{cacheMessage || 'Limpiar caché LRU'}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`sidebar-action-btn ${errorsOpen ? 'is-active' : ''}`}
+                onClick={() => {
+                  onToggleErrors();
+                  onCloseMobile();
+                }}
+              >
+                <AlertTriangle size={14} strokeWidth={1.75} />
+                <span>Errores del sistema</span>
+                {errorsCount !== null && (
+                  <span className="sidebar-count tabular-nums">{errorsCount}</span>
+                )}
+              </button>
+            </>
+          )}
+
+          <div className="sidebar-user-bar">
+            <span className={`role-avatar ${isAdmin ? 'is-admin' : ''}`} aria-hidden="true">
+              {isAdmin ? <Shield size={13} strokeWidth={2} /> : <User size={13} strokeWidth={2} />}
+            </span>
+            <div className="connection-text">
+              <span className="connection-title">{session.displayName}</span>
+              <span className="connection-sub">
+                {isAdmin ? 'Rol Admin' : 'Rol Usuario'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="icon-btn-dark"
+              onClick={onLogout}
+              aria-label="Cerrar sesión"
+              title="Cerrar sesión"
+            >
+              <LogOut size={14} strokeWidth={1.85} />
+            </button>
+          </div>
         </div>
       </aside>
     </>

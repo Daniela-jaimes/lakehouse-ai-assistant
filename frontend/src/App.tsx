@@ -1,19 +1,33 @@
 import {
+  Activity,
+  AlertTriangle,
   Calendar,
+  CheckCircle2,
   Menu,
-  Sparkles,
+  PanelLeftOpen,
+  RefreshCw,
+  X,
   Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   checkHealth,
   clearBackendCache,
+  fetchBackendErrors,
   streamAsk,
+  type BackendErrorEntry,
   type HealthResult,
 } from './api/client';
+import {
+  loadSession,
+  saveSession,
+  type AuthSession,
+} from './auth/session';
 import { ArchitectureFlow } from './components/ArchitectureFlow';
+import { BrandLogo } from './components/BrandLogo';
 import { InsightsPanel } from './components/InsightsPanel';
 import { KpiStrip } from './components/KpiStrip';
+import { LoginScreen } from './components/LoginScreen';
 import { PromptBar } from './components/PromptBar';
 import { ResultsPanel } from './components/ResultsPanel';
 import { Sidebar } from './components/Sidebar';
@@ -23,12 +37,17 @@ import {
   type QueryRun,
 } from './types/stream';
 
-const STORAGE_KEY = 'lakehouse_ai_history_v1';
+const STORAGE_PREFIX = 'lakehouse_ai_history_v1';
 const MAX_HISTORY = 24;
 
-function loadStoredHistory(): QueryRun[] {
+function historyStorageKey(username: string): string {
+  return `${STORAGE_PREFIX}_${username}`;
+}
+
+function loadStoredHistory(username: string | null): QueryRun[] {
+  if (!username) return [];
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(historyStorageKey(username));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as QueryRun[];
     if (!Array.isArray(parsed)) return [];
@@ -42,30 +61,92 @@ function loadStoredHistory(): QueryRun[] {
 }
 
 export function App() {
-  const [history, setHistory] = useState<QueryRun[]>(() => loadStoredHistory());
+  const [session, setSession] = useState<AuthSession | null>(() => loadSession());
+  const [history, setHistory] = useState<QueryRun[]>(() =>
+    loadStoredHistory(loadSession()?.username ?? null),
+  );
   const [activeId, setActiveId] = useState<string | null>(null);
   const [promptValue, setPromptValue] = useState('');
   const [bypassCache, setBypassCache] = useState(false);
   const [flowCollapsed, setFlowCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [health, setHealth] = useState<HealthResult>({ ok: false, status: 'checking' });
   const [checkingHealth, setCheckingHealth] = useState(false);
   const [cacheMessage, setCacheMessage] = useState<string | null>(null);
+  const [errorsOpen, setErrorsOpen] = useState(false);
+  const [errorsLoading, setErrorsLoading] = useState(false);
+  const [errorsList, setErrorsList] = useState<BackendErrorEntry[]>([]);
+  const [errorsCount, setErrorsCount] = useState<number | null>(null);
+  const [errorsFetchError, setErrorsFetchError] = useState<string | null>(null);
 
+  const isAdmin = session?.role === 'admin';
   const abortRef = useRef<AbortController | null>(null);
   const activeRun = history.find((item) => item.id === activeId) ?? null;
   const isStreaming = activeRun?.status === 'streaming';
 
+  const loadErrors = useCallback(async () => {
+    setErrorsLoading(true);
+    setErrorsFetchError(null);
+    try {
+      const res = await fetchBackendErrors();
+      setErrorsList(res.errors);
+      setErrorsCount(res.count);
+    } catch (err) {
+      setErrorsFetchError(err instanceof Error ? err.message : 'Sin conexión a API');
+    } finally {
+      setErrorsLoading(false);
+    }
+  }, []);
+
+  const handleToggleErrors = useCallback(() => {
+    setErrorsOpen((prev) => {
+      const next = !prev;
+      if (next) void loadErrors();
+      return next;
+    });
+  }, [loadErrors]);
+
+  const handleLogin = useCallback((nextSession: AuthSession) => {
+    saveSession(nextSession);
+    setSession(nextSession);
+    setHistory(loadStoredHistory(nextSession.username));
+    setActiveId(null);
+    setPromptValue('');
+    setErrorsOpen(false);
+    if (nextSession.role !== 'admin') {
+      setBypassCache(false);
+    }
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    saveSession(null);
+    setSession(null);
+    setHistory([]);
+    setActiveId(null);
+    setPromptValue('');
+    setBypassCache(false);
+    setErrorsOpen(false);
+  }, []);
+
   useEffect(() => {
+    if (!session) return;
     try {
       const serializable = history
         .filter((item) => item.status !== 'streaming')
         .slice(0, MAX_HISTORY);
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+      window.localStorage.setItem(
+        historyStorageKey(session.username),
+        JSON.stringify(serializable),
+      );
     } catch {
       // Ignore storage quota issues
     }
-  }, [history]);
+  }, [history, session]);
 
   const refreshHealth = useCallback(async () => {
     setCheckingHealth(true);
@@ -114,7 +195,7 @@ export function App() {
 
       const runId = `run-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const initial = createEmptyRun(runId, question);
-      const shouldBypass = overrideBypassCache ?? bypassCache;
+      const shouldBypass = isAdmin ? (overrideBypassCache ?? bypassCache) : false;
 
       setPromptValue(question);
       setActiveId(runId);
@@ -162,7 +243,7 @@ export function App() {
         }
       }
     },
-    [bypassCache],
+    [bypassCache, isAdmin],
   );
 
   const handleNewQuestion = useCallback(() => {
@@ -211,29 +292,57 @@ export function App() {
     }
   }, []);
 
-  const showTwoColumnResults =
+  // Sequential progressive reveal: 1. Pipeline -> 2. KPIs -> 3. Gráfica/Tabla/SQL -> 4. Hallazgos
+  const showKpis =
+    activeRun !== null &&
+    (Boolean(activeRun.table) ||
+      activeRun.validations.length > 0 ||
+      Boolean(activeRun.directAnswer) ||
+      Boolean(activeRun.metrics) ||
+      Boolean(activeRun.error) ||
+      activeRun.status !== 'streaming');
+
+  const showResults =
     activeRun !== null &&
     (Boolean(activeRun.table) ||
       Boolean(activeRun.chart) ||
-      Boolean(activeRun.sql?.raw) ||
-      activeRun.validations.length > 0 ||
-      activeRun.status === 'streaming');
+      (isAdmin && (Boolean(activeRun.sql?.raw) || activeRun.validations.length > 0)));
+
+  const showInsights =
+    activeRun !== null &&
+    (Boolean(activeRun.analysisText) ||
+      Boolean(activeRun.directAnswer) ||
+      Boolean(activeRun.error) ||
+      activeRun.flow.analyst === 'active' ||
+      activeRun.flow.analyst === 'done' ||
+      activeRun.status !== 'streaming');
+
+  if (!session) {
+    return <LoginScreen onLogin={handleLogin} />;
+  }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarCollapsed ? 'is-sidebar-hidden' : ''}`}>
       <Sidebar
+        session={session}
         history={history}
         activeId={activeId}
         health={health}
         checkingHealth={checkingHealth}
         cacheMessage={cacheMessage}
+        errorsOpen={errorsOpen}
+        errorsCount={errorsCount}
+        collapsed={sidebarCollapsed}
         mobileOpen={mobileMenuOpen}
+        onToggleCollapse={() => setSidebarCollapsed(true)}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onNewQuestion={handleNewQuestion}
         onSelectRun={handleSelectRun}
         onDeleteRun={handleDeleteRun}
         onRefreshHealth={() => void refreshHealth()}
         onClearCache={() => void handleClearCache()}
+        onToggleErrors={handleToggleErrors}
+        onLogout={handleLogout}
       />
 
       <main className="workspace">
@@ -247,9 +356,19 @@ export function App() {
             >
               <Menu size={18} strokeWidth={1.85} />
             </button>
-            <div>
-              <h1 className="topbar-title">Asistente de analítica</h1>
-            </div>
+            {sidebarCollapsed && (
+              <button
+                type="button"
+                className="desktop-menu-btn"
+                onClick={() => setSidebarCollapsed(false)}
+                aria-label="Mostrar menú lateral"
+                title="Mostrar historial y menú"
+              >
+                <PanelLeftOpen size={17} strokeWidth={1.85} />
+              </button>
+            )}
+            {sidebarCollapsed && <BrandLogo size={28} variant="on-dark" />}
+            <h1 className="topbar-title">Asistente de analítica</h1>
           </div>
 
           <div className="topbar-meta">
@@ -266,13 +385,68 @@ export function App() {
           </div>
         </header>
 
-        <div className="workspace-scroll">
-          <div className="workspace-inner">
+        <div className={`workspace-scroll ${!activeRun && !errorsOpen ? 'is-empty' : ''}`}>
+          <div className={`workspace-inner ${!activeRun && !errorsOpen ? 'is-empty' : ''}`}>
+            {isAdmin && errorsOpen && (
+              <section className="surface-card errors-panel reveal-step" aria-label="Errores recientes del sistema">
+                <div className="errors-panel-head">
+                  <div className="errors-panel-title">
+                    <AlertTriangle size={16} strokeWidth={2} />
+                    <h2 className="panel-heading">Errores recientes del backend</h2>
+                    {errorsCount !== null && (
+                      <span className="kpi-badge kpi-badge--neutral tabular-nums">
+                        {errorsCount}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flow-header-actions">
+                    <button
+                      type="button"
+                      className="btn-ghost-sm"
+                      onClick={() => void loadErrors()}
+                      disabled={errorsLoading}
+                    >
+                      <RefreshCw size={13} className={errorsLoading ? 'spin' : ''} />
+                      <span>Actualizar</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost-sm"
+                      onClick={() => setErrorsOpen(false)}
+                      aria-label="Cerrar panel de errores"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                {errorsFetchError ? (
+                  <p className="errors-empty text-danger">{errorsFetchError}</p>
+                ) : errorsList.length === 0 ? (
+                  <p className="errors-empty">Sin errores registrados en la sesión actual del backend.</p>
+                ) : (
+                  <ul className="errors-list">
+                    {[...errorsList].reverse().slice(0, 12).map((entry, idx) => (
+                      <li key={`${entry.timestamp}-${idx}`} className="errors-item">
+                        <div className="errors-item-meta tabular-nums">
+                          <span className="errors-source">{entry.source}</span>
+                          <span>{entry.timestamp}</span>
+                        </div>
+                        {entry.context && <div className="errors-context">{entry.context}</div>}
+                        <div className="errors-msg">{entry.error}</div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+
             <PromptBar
               value={promptValue}
               bypassCache={bypassCache}
+              canBypassCache={isAdmin}
               isStreaming={Boolean(isStreaming)}
-              showSuggestions={!activeRun}
+              showSuggestions={!activeRun && !errorsOpen}
               onChange={setPromptValue}
               onToggleBypassCache={() => setBypassCache((prev) => !prev)}
               onSubmit={(q) => void executeQuestion(q)}
@@ -280,49 +454,60 @@ export function App() {
             />
 
             {activeRun && (
-              <div className="query-status-strip">
-                <span className={`query-status-icon ${isStreaming ? 'is-pulse' : ''}`}>
-                  <Sparkles size={14} strokeWidth={2} />
-                </span>
-                <span className="query-status-text">
-                  {isStreaming
-                    ? 'Analizando sobre el modelo Gold en Neon...'
-                    : activeRun.error
-                      ? 'La consulta encontró un error durante la ejecución.'
-                      : activeRun.directAnswer?.trim().toUpperCase().startsWith('SIN_DATOS')
-                        ? 'Consulta evaluada fuera de la cobertura de la capa Gold.'
-                        : 'Resultados verificados sobre la capa Gold (solo lectura).'}
-                </span>
-              </div>
-            )}
-
-            <ArchitectureFlow
-              run={activeRun}
-              collapsed={flowCollapsed}
-              onToggleCollapse={() => setFlowCollapsed((prev) => !prev)}
-            />
-
-            {activeRun && (
               <>
-                <KpiStrip run={activeRun} />
+                <div className="query-status-strip reveal-step">
+                  <span className={`query-status-icon ${isStreaming ? 'is-pulse' : ''}`}>
+                    {isStreaming ? (
+                      <Activity size={14} strokeWidth={2} />
+                    ) : (
+                      <CheckCircle2 size={14} strokeWidth={2} />
+                    )}
+                  </span>
+                  <span className="query-status-text">
+                    {isStreaming
+                      ? 'Analizando sobre el modelo Gold en Neon...'
+                      : activeRun.error
+                        ? 'La consulta encontró un error durante la ejecución.'
+                        : activeRun.directAnswer?.trim().toUpperCase().startsWith('SIN_DATOS')
+                          ? 'Consulta evaluada fuera de la cobertura de la capa Gold.'
+                          : 'Resultados verificados sobre la capa Gold (solo lectura).'}
+                  </span>
+                </div>
 
-                {showTwoColumnResults ? (
-                  <div className="results-grid">
-                    <ResultsPanel run={activeRun} />
+                {/* 1. Arquitectura del pipeline en vivo (solo Admin) */}
+                {isAdmin && (
+                  <div className="reveal-step">
+                    <ArchitectureFlow
+                      run={activeRun}
+                      collapsed={flowCollapsed}
+                      canInspectTrace={isAdmin}
+                      onToggleCollapse={() => setFlowCollapsed((prev) => !prev)}
+                    />
+                  </div>
+                )}
+
+                {/* 2. KPIs (Admin: 4 tarjetas + popover técnico | Usuario: 3 tarjetas + lenguaje natural) */}
+                {showKpis && <KpiStrip run={activeRun} isAdmin={isAdmin} />}
+
+                {/* 3. Gráfica / Tabla (+ SQL solo para Admin) */}
+                {showResults && (
+                  <div className="reveal-step">
+                    <ResultsPanel run={activeRun} canViewSql={isAdmin} />
+                  </div>
+                )}
+
+                {/* 4. Hallazgos del analista */}
+                {showInsights && (
+                  <div className="reveal-step">
                     <InsightsPanel
                       run={activeRun}
+                      canRecalculate={isAdmin}
+                      showMetrics={isAdmin}
                       onRetry={(noCache) =>
                         void executeQuestion(activeRun.question, noCache)
                       }
                     />
                   </div>
-                ) : (
-                  <InsightsPanel
-                    run={activeRun}
-                    onRetry={(noCache) =>
-                      void executeQuestion(activeRun.question, noCache)
-                    }
-                  />
                 )}
               </>
             )}

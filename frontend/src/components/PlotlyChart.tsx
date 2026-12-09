@@ -9,7 +9,7 @@ interface PlotlyChartProps {
   table?: TablePayload | null;
 }
 
-const PIE_PALETTE = ['#111210', '#3f423c', '#73766e', '#a7aaa2', '#d2d4cc', '#15803d'];
+const PIE_PALETTE = ['#0b0d10', '#0f294a', '#1e3a5f', '#355c8a', '#64748b', '#cbd5e1'];
 
 function extractSeries(
   figure: PlotlyFigure,
@@ -41,11 +41,11 @@ function stylePlotlyTraces(
       next.marker = {
         ...(typeof trace.marker === 'object' && trace.marker ? trace.marker : {}),
         color: numericVals.map((n) =>
-          Number.isFinite(n) && n === maxVal ? '#111210' : '#d6d7d0',
+          Number.isFinite(n) && n === maxVal ? '#0f294a' : '#cbd5e1',
         ),
         line: {
           color: numericVals.map((n) =>
-            Number.isFinite(n) && n === maxVal ? '#111210' : '#bdbeb6',
+            Number.isFinite(n) && n === maxVal ? '#0b0d10' : '#94a3b8',
           ),
           width: 1,
         },
@@ -55,7 +55,7 @@ function stylePlotlyTraces(
       next.type = 'scatter';
       next.mode = 'lines+markers';
       next.line = {
-        color: '#111210',
+        color: '#0f294a',
         width: 2.5,
         shape: 'spline',
         smoothing: 0.45,
@@ -63,16 +63,16 @@ function stylePlotlyTraces(
       next.marker = {
         color: '#ffffff',
         size: 8,
-        line: { color: '#111210', width: 2.2 },
+        line: { color: '#0f294a', width: 2.2 },
       };
       next.fill = 'tozeroy';
-      next.fillcolor = 'rgba(17, 18, 16, 0.055)';
+      next.fillcolor = 'rgba(15, 41, 74, 0.09)';
       next.hovertemplate = '<b>%{x}</b><br>%{y:,.2f}<extra></extra>';
     } else if (chartType === 'scatter') {
       next.marker = {
-        color: '#111210',
+        color: '#0f294a',
         size: 9,
-        opacity: 0.85,
+        opacity: 0.88,
         line: { color: '#ffffff', width: 1.5 },
       };
     } else if (chartType === 'pie') {

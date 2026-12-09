@@ -23,12 +23,14 @@ type ResultTab = 'chart' | 'table' | 'sql';
 
 interface ResultsPanelProps {
   run: QueryRun;
+  canViewSql?: boolean;
 }
 
-export function ResultsPanel({ run }: ResultsPanelProps) {
+export function ResultsPanel({ run, canViewSql = true }: ResultsPanelProps) {
   const hasChart = Boolean(run.chart);
   const hasTable = Boolean(run.table && run.table.columns.length > 0);
-  const hasSql = Boolean(run.sql?.raw || run.sql?.executed || run.validations.length > 0);
+  const hasSql =
+    canViewSql && Boolean(run.sql?.raw || run.sql?.executed || run.validations.length > 0);
 
   const [activeTab, setActiveTab] = useState<ResultTab>('chart');
   const [copiedSql, setCopiedSql] = useState(false);
@@ -122,17 +124,19 @@ export function ResultsPanel({ run }: ResultsPanelProps) {
               <Table2 size={14} strokeWidth={1.85} />
               <span>Tabla</span>
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'sql'}
-              className={`seg-tab ${activeTab === 'sql' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('sql')}
-              disabled={!hasSql}
-            >
-              <Code2 size={14} strokeWidth={1.85} />
-              <span>SQL</span>
-            </button>
+            {canViewSql && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'sql'}
+                className={`seg-tab ${activeTab === 'sql' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('sql')}
+                disabled={!hasSql}
+              >
+                <Code2 size={14} strokeWidth={1.85} />
+                <span>SQL</span>
+              </button>
+            )}
           </div>
 
           {activeTab === 'table' && hasTable && (

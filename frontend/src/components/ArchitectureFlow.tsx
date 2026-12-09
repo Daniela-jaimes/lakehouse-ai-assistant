@@ -17,6 +17,7 @@ import { formatModelName } from '../utils/format';
 interface ArchitectureFlowProps {
   run: QueryRun | null;
   collapsed: boolean;
+  canInspectTrace?: boolean;
   onToggleCollapse: () => void;
 }
 
@@ -47,6 +48,7 @@ interface EdgeConfig {
 export function ArchitectureFlow({
   run,
   collapsed,
+  canInspectTrace = false,
   onToggleCollapse,
 }: ArchitectureFlowProps) {
   const [showTrace, setShowTrace] = useState(false);
@@ -227,7 +229,7 @@ export function ArchitectureFlow({
         </div>
 
         <div className="flow-header-actions">
-          {run && (
+          {run && canInspectTrace && (
             <button
               type="button"
               className="btn-ghost-sm"
