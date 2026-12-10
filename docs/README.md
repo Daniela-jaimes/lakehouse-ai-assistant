@@ -1,6 +1,6 @@
 # Evidencias
 
-Evidencias de cada fase del proyecto **Asistente de analítica con IA sobre el Lakehouse**: datos en Neon, seguridad, API FastAPI, streaming NDJSON y frontend React.
+Evidencias de cada fase del proyecto **Lakehouse Analytics (Asistente de analítica con IA sobre el Lakehouse — `v1.0-final`)**: datos en Neon, seguridad, API FastAPI, streaming NDJSON y frontend React.
 
 ---
 
@@ -87,9 +87,14 @@ Evidencias de cada fase del proyecto **Asistente de analítica con IA sobre el L
   - `cag` (esquema compacto + `valid_values` + `rules.md`): **100.0 % (23/23)** · *held-out* `5/5` · `14.71 s` · `2.131 tok`.
   - `cag_rag` (CAG + `rag.knowledge` 384d): **100.0 % (23/23)** · *held-out* `5/5` · `3/3` seguridad · `15.35 s` · `2.685 tok`.
 - **Comparativa multi-modelo (`cag_rag`, `--limit 10`):** `groq:openai/gpt-oss-120b` **100 %** (`15.85 s`, `3.008 tok`) · `groq:qwen/qwen3.8-27b` **100 %** (`17.35 s`, `3.644 tok`) · `groq:openai/gpt-oss-20b` **90 %** (`15.77 s`, `3.002 tok`) · `google_genai:gemini-3.8-flash` **100 %** (`45.11 s` con failover automático ante `503`/`429`).
+- **Validación por ejecución contra `gold_sql` en Neon (`--verify-gold`):** **19/20 (95,0 %)** coincidencia numérica directa (`q10` devolvió el desglose completo de 28 filas `trimestre × edad` en vez de restringir a 4 con `DISTINCT ON`).
 
 ![Reporte de evaluación: ablación y benchmark multi-modelo](./evidence/16-eval-ablacion-benchmark.png)
 
 **17. Docker Compose completo en vivo (`backend` FastAPI + `frontend` Nginx + proxy `/api/ask` + caché)**
 
 ![Docker Compose completo en vivo](./evidence/17-docker-compose.png)
+
+---
+
+> **Nota versión final (`v1.0-final`):** Tras las capturas `12`–`17` de la interfaz, la versión de cierre incorporó la identidad visual *Lakehouse Analytics* con el logo **Folded L** y favicon actualizado, modos oscuro/claro HD con fondo animado, revelación secuencial de resultados, exportación de gráfica en PNG (además de CSV), botón de audio ambiental opcional y cabeceras `Cache-Control: no-cache` en Nginx.

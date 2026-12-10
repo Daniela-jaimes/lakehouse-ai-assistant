@@ -4,7 +4,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 
 echo ============================================================
-echo   Lakehouse AI Assistant - Arranque rapido (Entrega 2 / 3)
+echo   Lakehouse Analytics - Arranque rapido (Version Final)
 echo ============================================================
 echo.
 
@@ -43,7 +43,7 @@ if "!READY!"=="1" (
     echo [AVISO] Contenedores arriba, pero /api/health tardo mas de 40s (revisa: docker compose logs backend).
 )
 echo.
-echo   Swagger (API Entrega 2):  http://localhost:8000/docs
+echo   Swagger (API FastAPI):   http://localhost:8000/docs
 echo   Frontend (Interfaz web): http://localhost:5173
 echo.
 echo   Prueba stream NDJSON (copia y pega en PowerShell):
@@ -58,7 +58,7 @@ exit /b 0
 
 :local_fallback
 echo [AVISO] Docker Desktop no esta encendido.
-echo Arrancando solo el backend local (Python 3.12 .venv) en http://127.0.0.1:8000 ...
+echo Arrancando solo el backend local (Python .venv) en http://127.0.0.1:8000 ...
 echo (Si quieres tambien el frontend, abre Docker Desktop y vuelve a ejecutar este .bat)
 echo.
 if not exist "backend\.venv\Scripts\uvicorn.exe" (

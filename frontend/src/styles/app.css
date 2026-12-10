@@ -1531,6 +1531,8 @@
 /* ---------- KPI Strip (Image 2 Card Contrast System) ---------- */
 
 .kpi-grid {
+  position: relative;
+  z-index: 20;
   display: grid;
   gap: 14px;
 }
@@ -1564,10 +1566,13 @@
 
 .kpi-card--interactive {
   cursor: pointer;
+  z-index: 5;
 }
 
-.kpi-card--interactive:hover {
+.kpi-card--interactive:hover,
+.kpi-card--interactive:focus-within {
   border-color: var(--navy-mid);
+  z-index: 30;
 }
 
 .security-hint-inline {
@@ -1588,16 +1593,16 @@
   left: 0;
   right: 0;
   min-width: 248px;
-  background: #0b0d10;
+  background: #0b111c;
   color: #ffffff;
-  border: 1px solid rgba(148, 180, 222, 0.24);
+  border: 1px solid rgba(148, 180, 222, 0.38);
   border-radius: 14px;
   padding: 12px 14px;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
   display: flex;
   flex-direction: column;
   gap: 6px;
-  z-index: 20;
+  z-index: 40;
   animation: tooltip-in 150ms var(--ease-out);
 }
 

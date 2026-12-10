@@ -1,8 +1,8 @@
-# Asistente de analítica con IA sobre el Lakehouse
+# Lakehouse Analytics — Asistente de analítica con IA sobre el Lakehouse
 
-Proyecto final de **Bases de Datos II**. Un asistente que responde preguntas de negocio en español sobre la capa **Gold** del Lakehouse: genera `SELECT` validados con `sqlglot`, los ejecuta en Neon con un rol de solo lectura, selecciona una gráfica Plotly y transmite el análisis paso a paso en streaming NDJSON.
+Proyecto final (**v1.0-final**) de **Bases de Datos II**. Un asistente que responde preguntas de negocio en español sobre la capa **Gold** del Lakehouse: genera `SELECT` validados con `sqlglot`, los ejecuta en Neon con un rol de solo lectura, selecciona una gráfica Plotly (con esquema JSON `ChartSpec`, sin ejecución de Python por el modelo) y transmite el análisis paso a paso en streaming NDJSON.
 
-> **Estado:** Proyecto al **100 % para sustentación final** — backend (**100 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación en vivo con **23/23 · 100 %** en `cag_rag`, validación por ejecución `gold_sql` en Neon **19/20 · 95,0 %** y verificación automática de cifras), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, **10 pruebas unitarias pasando**), CI en GitHub Actions (`.github/workflows/ci.yml`), `docker-compose.yml` probado en vivo con ambos servicios y evidencias `01`–`17`.
+> **Estado:** Proyecto en **versión final (`v1.0-final`) al 100 % para sustentación** — backend (**100 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación en vivo con **23/23 · 100 %** en `cag_rag`, validación por ejecución `gold_sql` en Neon **19/20 · 95,0 %** y verificación automática de cifras), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, identidad *Lakehouse Analytics* con logo **Folded L**, temas oscuro/claro en HD con fondo animado, revelación secuencial de resultados, descarga de gráfica PNG + CSV, audio ambiental opcional, pantalla de acceso y **10 pruebas unitarias pasando**), CI en GitHub Actions (`.github/workflows/ci.yml`), `docker-compose.yml` + `start_demo.bat` probados en vivo y evidencias `01`–`17`.
 
 ---
 
@@ -176,19 +176,22 @@ lakehouse-ai-assistant/
 │   ├── requirements.txt
 │   └── Dockerfile
 ├── frontend/                        # Interfaz en React + Vite + TypeScript + Plotly
+│   ├── public/                      # favicon.svg (Folded L), galaxy-bg.jpg, galaxy-light-bg.jpg, ambient-space.mp3
 │   ├── src/
 │   │   ├── api/client.ts            # Cliente NDJSON (POST /ask), /health y DELETE /cache
+│   │   ├── auth/session.ts          # Estado de sesión de acceso en frontend
 │   │   ├── types/stream.ts          # Tipos de los 14 eventos NDJSON y reducer del flujo
 │   │   ├── utils/format.ts          # Formateo COP, KPIs dinámicos y exportación CSV (UTF-8 BOM)
-│   │   ├── components/              # Sidebar, PromptBar, ArchitectureFlow, KpiStrip, ResultsPanel, HatchedBarChart, PlotlyChart, InsightsPanel
-│   │   ├── styles/                  # tokens.css y app.css (paleta piedra/blanco/carbón + responsive)
+│   │   ├── components/              # BrandLogo, LoginScreen, AmbientAudio, Sidebar, PromptBar, ArchitectureFlow, KpiStrip, ResultsPanel, HatchedBarChart, PlotlyChart, InsightsPanel
+│   │   ├── styles/                  # tokens.css y app.css (temas oscuro/claro HD, acentos azul cobalto, animaciones secuenciales + responsive)
 │   │   └── __tests__/stream.test.ts # 10 pruebas unitarias con Vitest
 │   ├── Dockerfile                   # Build multi-stage Node -> Nginx
-│   └── nginx.conf                   # Proxy /api/ sin buffering + cabeceras de seguridad
+│   └── nginx.conf                   # Proxy /api/ sin buffering + Cache-Control: no-cache + cabeceras de seguridad
 ├── .github/workflows/ci.yml         # CI automático: pytest backend + vitest/build frontend
 ├── sql/                             # 01_schema.sql, 02_roles.sql, 03_rag.sql
 ├── docs/                            # architecture.svg, README.md y evidence/
 ├── docker-compose.yml
+├── start_demo.bat                   # Arranque rápido en Windows (Docker Compose + healthcheck + navegador)
 └── .env.example
 ```
 
@@ -197,7 +200,7 @@ lakehouse-ai-assistant/
 ## 8. Cómo correrlo
 
 ### Requisitos
-Python 3.11+, Neon Postgres con extensión `vector`, y al menos una API key (`GROQ_API_KEY` o `GOOGLE_API_KEY_1/2`, u Ollama local).
+Python 3.11+, Neon Postgres con extensión `vector`, y al menos una API key (`GROQ_API_KEY_1/2` o `GOOGLE_API_KEY_1/2`, u Ollama local).
 
 ### 1. Configuración inicial
 ```bash
@@ -228,7 +231,7 @@ uvicorn app.main:app --reload
 - Swagger: <http://localhost:8000/docs>
 - Prueba streaming NDJSON:
   ```powershell
-  curl.exe -N -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d "{\"question\": \"Top 5 categorias por ventas\"}"
+  '{"question": "Top 5 categorias por ventas"}' | curl.exe -N -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" --data-binary '@-'
   ```
 
 ### 4. Levantar el frontend localmente
@@ -252,11 +255,15 @@ npm run build
 ```
 Además, `.github/workflows/ci.yml` ejecuta ambas suites automáticamente en cada `push` o `pull_request`.
 
-### 6. Docker Compose
+### 6. Docker Compose y arranque rápido
 ```powershell
-docker compose up --build
+# Opción A (Windows, recomendado para demo): levanta Docker Compose, espera /api/health y abre navegador
+.\start_demo.bat
+
+# Opción B (manual; usa --build tras hacer git pull para recompilar el frontend)
+docker compose up --build -d
 # Si tu instalación usa el binario standalone con guion:
-docker-compose up --build
+docker-compose up --build -d
 ```
 Levanta `backend` en `http://localhost:8000` y `frontend` (Nginx) en `http://localhost:5173`.
 
