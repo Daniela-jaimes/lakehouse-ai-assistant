@@ -3069,35 +3069,19 @@
   color: var(--text-primary);
 }
 
-:root[data-theme='light'] .hero-intro {
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  border-radius: 22px;
-  padding: 20px 28px;
-  box-shadow: 0 12px 32px rgba(15, 41, 74, 0.14);
-}
-
 :root[data-theme='light'] .hero-title {
-  color: #09182e;
-  text-shadow: none;
+  color: #08182e;
+  text-shadow: 0 1px 14px rgba(255, 255, 255, 0.92), 0 0 26px rgba(255, 255, 255, 0.78);
 }
 
 :root[data-theme='light'] .hero-subtitle {
-  color: #243447;
-  text-shadow: none;
+  color: #102a4c;
+  text-shadow: 0 1px 12px rgba(255, 255, 255, 0.92);
 }
 
 :root[data-theme='light'] .query-status-strip {
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(15, 41, 74, 0.16);
-  color: #0f294a;
-  text-shadow: none;
-  padding: 7px 14px;
-  border-radius: 999px;
-  width: fit-content;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 14px rgba(15, 41, 74, 0.08);
+  color: #08182e;
+  text-shadow: 0 1px 12px rgba(255, 255, 255, 0.92);
 }
 
 :root[data-theme='light'] .login-subtitle {
@@ -3127,9 +3111,23 @@
 }
 
 :root[data-theme='light'] .meta-pill--positive {
-  background: var(--accent-positive-bg);
-  border-color: rgba(21, 128, 61, 0.3);
-  color: var(--accent-positive);
+  background: #dbeafe;
+  border-color: rgba(29, 78, 216, 0.32);
+  color: #1d4ed8;
+}
+
+:root[data-theme='light'] .kpi-card--dark .kpi-badge--positive {
+  background: rgba(96, 165, 250, 0.22);
+  color: #93c5fd;
+}
+
+:root[data-theme='light'] .health-dot.is-online,
+:root[data-theme='light'] .history-dot.is-done {
+  background: #2563eb;
+}
+
+:root[data-theme='light'] .hc-tooltip-delta.is-pos {
+  color: #60a5fa;
 }
 
 :root[data-theme='light'] .mobile-menu-btn,
@@ -3270,7 +3268,7 @@
 
 :root[data-theme='light'] .hc-scale-bar {
   background: #edf3fa;
-  border: 1px solid rgba(15, 41, 74, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(15, 41, 74, 0.12);
 }
 
 :root[data-theme='light'] .hc-scale-note {
@@ -3346,9 +3344,9 @@
 }
 
 :root[data-theme='light'] .metric-chip.meta-pill--positive {
-  background: #dcfce7;
-  border-color: rgba(21, 128, 61, 0.35);
-  color: var(--accent-positive);
+  background: #dbeafe;
+  border-color: rgba(29, 78, 216, 0.32);
+  color: #1d4ed8;
 }
 
 :root[data-theme='light'] .hc-gridline {
@@ -3395,7 +3393,7 @@
 }
 
 :root[data-theme='light'] .flow-edge.is-done {
-  stroke: #15803d;
+  stroke: #1d4ed8;
 }
 
 :root[data-theme='light'] .flow-edge.is-error {
@@ -3418,7 +3416,7 @@
 
 :root[data-theme='light'] .flow-node--done .flow-node-rect {
   fill: #ffffff;
-  stroke: #15803d;
+  stroke: #1d4ed8;
 }
 
 :root[data-theme='light'] .flow-node--skipped .flow-node-rect {
@@ -3448,7 +3446,7 @@
 }
 
 :root[data-theme='light'] .flow-node-sub.is-done {
-  fill: #15803d;
+  fill: #1d4ed8;
 }
 
 :root[data-theme='light'] .flow-node-sub.is-error {
@@ -3456,11 +3454,15 @@
 }
 
 :root[data-theme='light'] .flow-status-dot--active {
-  fill: #1d4ed8;
+  fill: #2563eb;
 }
 
 :root[data-theme='light'] .flow-status-dot--done {
-  fill: #15803d;
+  fill: #1d4ed8;
+}
+
+:root[data-theme='light'] .flow-llm-tag {
+  fill: #93c5fd;
 }
 
 :root[data-theme='light'] .flow-status-dot--error {
