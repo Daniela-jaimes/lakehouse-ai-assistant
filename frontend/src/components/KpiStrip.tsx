@@ -1,14 +1,15 @@
 import { ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { QueryRun } from '../types/stream';
 import { deriveKpis } from '../utils/format';
 
 interface KpiStripProps {
   run: QueryRun;
   isAdmin?: boolean;
+  baseDelayMs?: number;
 }
 
-export function KpiStrip({ run, isAdmin = true }: KpiStripProps) {
+export function KpiStrip({ run, isAdmin = true, baseDelayMs = 40 }: KpiStripProps) {
   const [showSecurityTip, setShowSecurityTip] = useState(false);
   const allCards = deriveKpis(run);
   const cards = isAdmin ? allCards : allCards.filter((c) => c.id !== 'metrics');
@@ -16,7 +17,7 @@ export function KpiStrip({ run, isAdmin = true }: KpiStripProps) {
 
   return (
     <section
-      className={`kpi-grid kpi-grid--${cards.length} reveal-step`}
+      className={`kpi-grid kpi-grid--${cards.length}`}
       aria-label="Indicadores clave de la consulta"
     >
       {cards.map((card, index) => {
@@ -32,7 +33,12 @@ export function KpiStrip({ run, isAdmin = true }: KpiStripProps) {
         return (
           <article
             key={card.id}
-            className={`kpi-card ${surfaceClass} ${isSecurityCard ? 'kpi-card--interactive' : ''}`}
+            className={`kpi-card ${surfaceClass} fx-deep-item ${isSecurityCard ? 'kpi-card--interactive' : ''}`}
+            style={{
+              '--fx-base': `${baseDelayMs}ms`,
+              '--fx-step': '135ms',
+              '--fx-i': index,
+            } as CSSProperties}
             onMouseEnter={isSecurityCard ? () => setShowSecurityTip(true) : undefined}
             onMouseLeave={isSecurityCard ? () => setShowSecurityTip(false) : undefined}
             onFocus={isSecurityCard ? () => setShowSecurityTip(true) : undefined}

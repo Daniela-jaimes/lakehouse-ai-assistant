@@ -14,6 +14,7 @@ interface HatchedBarChartProps {
   values: number[];
   spec: ChartSpec;
   table?: TablePayload | null;
+  theme?: 'dark' | 'light';
 }
 
 export interface BarDatum {
@@ -149,7 +150,9 @@ export function HatchedBarChart({
   values,
   spec,
   table,
+  theme = 'dark',
 }: HatchedBarChartProps) {
+  const isLight = theme === 'light';
   const uid = useId().replace(/:/g, '');
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(640);
@@ -297,21 +300,21 @@ export function HatchedBarChart({
               patternUnits="userSpaceOnUse"
               patternTransform="rotate(45)"
             >
-              <rect width="8" height="8" fill="#eef1f6" />
+              <rect width="8" height="8" fill={isLight ? '#eef2f7' : '#132038'} />
               <line
                 x1="0"
                 y1="0"
                 x2="0"
                 y2="8"
-                stroke="#cbd5e1"
+                stroke={isLight ? '#cbd5e1' : '#2c4770'}
                 strokeWidth="3.2"
               />
             </pattern>
 
             <linearGradient id={`active-bar-${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1e3a5f" />
-              <stop offset="52%" stopColor="#0f233d" />
-              <stop offset="100%" stopColor="#0b0d10" />
+              <stop offset="0%" stopColor={isLight ? '#1e3a5f' : '#60a5fa'} />
+              <stop offset="52%" stopColor={isLight ? '#0f233d' : '#2563eb'} />
+              <stop offset="100%" stopColor={isLight ? '#0b0d10' : '#1e3a8a'} />
             </linearGradient>
           </defs>
 
@@ -425,8 +428,8 @@ export function HatchedBarChart({
                 width={avgPillW}
                 height={24}
                 rx={7}
-                fill="#ebf0f7"
-                stroke="#b8c9df"
+                fill={isLight ? '#ebf0f7' : '#132645'}
+                stroke={isLight ? '#b8c9df' : '#60a5fa'}
                 strokeWidth="1"
               />
               <text

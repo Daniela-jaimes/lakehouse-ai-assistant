@@ -6,7 +6,7 @@ import {
   Square,
   TrendingUp,
 } from 'lucide-react';
-import { useMemo, type FormEvent } from 'react';
+import { useMemo, type CSSProperties, type FormEvent } from 'react';
 import { BrandLogo } from './BrandLogo';
 
 export interface SuggestedQuestion {
@@ -69,6 +69,7 @@ interface PromptBarProps {
   canBypassCache: boolean;
   isStreaming: boolean;
   showSuggestions: boolean;
+  theme?: 'dark' | 'light';
   onChange: (value: string) => void;
   onToggleBypassCache: () => void;
   onSubmit: (question: string) => void;
@@ -81,6 +82,7 @@ export function PromptBar({
   canBypassCache,
   isStreaming,
   showSuggestions,
+  theme = 'dark',
   onChange,
   onToggleBypassCache,
   onSubmit,
@@ -98,9 +100,9 @@ export function PromptBar({
   return (
     <div className={`prompt-block ${showSuggestions ? 'is-hero' : ''}`}>
       {showSuggestions && (
-        <div className="hero-intro">
+        <div className="hero-intro fx-deep-item" style={{ '--fx-i': 0 } as CSSProperties}>
           <div className="hero-title-row">
-            <BrandLogo size={40} variant="on-dark" />
+            <BrandLogo size={40} variant={theme === 'dark' ? 'on-dark' : 'on-light'} />
             <h2 className="hero-title">Lakehouse Analytics</h2>
           </div>
           <p className="hero-subtitle">
@@ -109,7 +111,11 @@ export function PromptBar({
         </div>
       )}
 
-      <form className="prompt-form" onSubmit={handleSubmit}>
+      <form
+        className="prompt-form fx-deep-item"
+        style={{ '--fx-i': showSuggestions ? 1 : 0 } as CSSProperties}
+        onSubmit={handleSubmit}
+      >
         <span className="prompt-lead-icon" aria-hidden="true">
           <Search size={17} strokeWidth={1.85} />
         </span>
@@ -161,17 +167,18 @@ export function PromptBar({
       </form>
 
       {showSuggestions && (
-        <div className="suggestions-panel">
+        <div className="suggestions-panel fx-deep-item" style={{ '--fx-i': 2 } as CSSProperties}>
           <div className="suggestions-header">
             <span>Sugerencias de hoy</span>
             <span className="suggestions-hint">Rotan cada día · muestra 20 % (corte 2026-11-11)</span>
           </div>
           <div className="suggestions-grid">
-            {dailySuggestions.map((item) => (
+            {dailySuggestions.map((item, idx) => (
               <button
                 key={item.text}
                 type="button"
-                className="suggestion-item"
+                className="suggestion-item fx-deep-item"
+                style={{ '--fx-i': 3 + idx } as CSSProperties}
                 onClick={() => onSubmit(item.text)}
                 disabled={isStreaming}
               >

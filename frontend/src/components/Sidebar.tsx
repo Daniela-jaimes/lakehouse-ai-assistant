@@ -25,6 +25,7 @@ interface SidebarProps {
   cacheMessage: string | null;
   errorsOpen: boolean;
   errorsCount: number | null;
+  theme?: 'dark' | 'light';
   collapsed: boolean;
   mobileOpen: boolean;
   onToggleCollapse: () => void;
@@ -47,6 +48,7 @@ export function Sidebar({
   cacheMessage,
   errorsOpen,
   errorsCount,
+  theme = 'dark',
   collapsed,
   mobileOpen,
   onToggleCollapse,
@@ -75,9 +77,9 @@ export function Sidebar({
       >
         <div className="sidebar-top">
           <div className="brand">
-            <BrandLogo size={34} variant="on-dark" />
+            <BrandLogo size={34} variant={theme === 'dark' ? 'on-dark' : 'on-light'} />
             <div className="brand-copy">
-              <span className="brand-name">Lakehouse Gold</span>
+              <span className="brand-name">Lakehouse Analytics</span>
               <span className="brand-meta">Analítica · Neon</span>
             </div>
           </div>

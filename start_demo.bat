@@ -15,7 +15,7 @@ echo [1/4] Docker Desktop activo. Liberando puerto 8000 si esta ocupado...
 docker stop trazagrafo-api >nul 2>&1
 
 echo [2/4] Levantando backend (8000) y frontend (5173) con Docker Compose...
-docker compose up -d
+docker compose up --build -d
 if errorlevel 1 (
     echo [ERROR] Fallo docker compose up -d. Revisa Docker Desktop y el archivo .env.
     pause
@@ -47,7 +47,7 @@ echo   Swagger (API Entrega 2):  http://localhost:8000/docs
 echo   Frontend (Interfaz web): http://localhost:5173
 echo.
 echo   Prueba stream NDJSON (copia y pega en PowerShell):
-echo   curl.exe -N -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d "{\"question\": \"cuales son las 5   categorias  con mayores bentas netas\"}"
+echo   '{"question": "cuales son las 5 categorias con mayores ventas netas"}' ^| curl.exe -N -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" --data-binary '@-'
 echo.
 echo   Para detener todo al terminar: docker compose down
 echo ============================================================

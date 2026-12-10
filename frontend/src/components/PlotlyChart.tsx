@@ -7,9 +7,11 @@ interface PlotlyChartProps {
   figure: PlotlyFigure;
   spec: ChartSpec;
   table?: TablePayload | null;
+  theme?: 'dark' | 'light';
 }
 
-const PIE_PALETTE = ['#0b0d10', '#0f294a', '#1e3a5f', '#355c8a', '#64748b', '#cbd5e1'];
+const DARK_PIE_PALETTE = ['#60a5fa', '#38bdf8', '#818cf8', '#34d399', '#a78bfa', '#94a3b8'];
+const LIGHT_PIE_PALETTE = ['#0f294a', '#1e3a5f', '#2563eb', '#3b82f6', '#64748b', '#94a3b8'];
 
 function extractSeries(
   figure: PlotlyFigure,
@@ -29,6 +31,7 @@ function extractSeries(
 function stylePlotlyTraces(
   rawTraces: Record<string, unknown>[],
   chartType: ChartSpec['chart_type'],
+  isLight: boolean,
 ): Record<string, unknown>[] {
   return rawTraces.map((trace) => {
     const next: Record<string, unknown> = { ...trace };
@@ -41,11 +44,15 @@ function stylePlotlyTraces(
       next.marker = {
         ...(typeof trace.marker === 'object' && trace.marker ? trace.marker : {}),
         color: numericVals.map((n) =>
-          Number.isFinite(n) && n === maxVal ? '#0f294a' : '#cbd5e1',
+          Number.isFinite(n) && n === maxVal
+            ? isLight ? '#0f294a' : '#60a5fa'
+            : isLight ? '#cbd5e1' : '#233757',
         ),
         line: {
           color: numericVals.map((n) =>
-            Number.isFinite(n) && n === maxVal ? '#0b0d10' : '#94a3b8',
+            Number.isFinite(n) && n === maxVal
+              ? isLight ? '#0b1220' : '#93c5fd'
+              : isLight ? '#94a3b8' : '#3b5784',
           ),
           width: 1,
         },
@@ -55,32 +62,33 @@ function stylePlotlyTraces(
       next.type = 'scatter';
       next.mode = 'lines+markers';
       next.line = {
-        color: '#0f294a',
+        color: isLight ? '#0f294a' : '#60a5fa',
         width: 2.5,
         shape: 'spline',
         smoothing: 0.45,
       };
       next.marker = {
-        color: '#ffffff',
+        color: isLight ? '#ffffff' : '#0b1220',
         size: 8,
-        line: { color: '#0f294a', width: 2.2 },
+        line: { color: isLight ? '#0f294a' : '#93c5fd', width: 2.2 },
       };
       next.fill = 'tozeroy';
-      next.fillcolor = 'rgba(15, 41, 74, 0.09)';
+      next.fillcolor = isLight ? 'rgba(15, 41, 74, 0.09)' : 'rgba(96, 165, 250, 0.16)';
       next.hovertemplate = '<b>%{x}</b><br>%{y:,.2f}<extra></extra>';
     } else if (chartType === 'scatter') {
       next.marker = {
-        color: '#0f294a',
+        color: isLight ? '#0f294a' : '#60a5fa',
         size: 9,
-        opacity: 0.88,
-        line: { color: '#ffffff', width: 1.5 },
+        opacity: 0.9,
+        line: { color: isLight ? '#ffffff' : '#e0f2fe', width: 1.5 },
       };
     } else if (chartType === 'pie') {
       next.hole = 0.48;
       next.marker = {
-        colors: PIE_PALETTE,
-        line: { color: '#ffffff', width: 2 },
+        colors: isLight ? LIGHT_PIE_PALETTE : DARK_PIE_PALETTE,
+        line: { color: isLight ? '#ffffff' : '#0b1220', width: 2 },
       };
+      next.textfont = { color: isLight ? '#1e293b' : '#e2ecf8' };
       next.textinfo = 'label+percent';
       next.textposition = 'outside';
       next.hovertemplate = '<b>%{label}</b><br>%{value:,.2f} (%{percent})<extra></extra>';
@@ -90,7 +98,8 @@ function stylePlotlyTraces(
   });
 }
 
-export function PlotlyChart({ figure, spec, table }: PlotlyChartProps) {
+export function PlotlyChart({ figure, spec, table, theme = 'dark' }: PlotlyChartProps) {
+  const isLight = theme === 'light';
   const containerRef = useRef<HTMLDivElement | null>(null);
   const series = useMemo(() => extractSeries(figure), [figure]);
 
@@ -116,7 +125,7 @@ export function PlotlyChart({ figure, spec, table }: PlotlyChartProps) {
     const el = containerRef.current;
     if (!el) return;
 
-    const styledData = stylePlotlyTraces(figure.data || [], activePlotlyType);
+    const styledData = stylePlotlyTraces(figure.data || [], activePlotlyType, isLight);
     const baseLayout = figure.layout || {};
     const avg =
       series && series.values.length > 0
@@ -131,7 +140,7 @@ export function PlotlyChart({ figure, spec, table }: PlotlyChartProps) {
       plot_bgcolor: 'rgba(0,0,0,0)',
       font: {
         family: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
-        color: '#4e504b',
+        color: isLight ? '#334155' : '#c8d8ee',
         size: 12,
       },
       margin:
@@ -139,11 +148,11 @@ export function PlotlyChart({ figure, spec, table }: PlotlyChartProps) {
           ? { t: 24, r: 24, b: 24, l: 24 }
           : { t: 18, r: 18, b: 56, l: 64 },
       hoverlabel: {
-        bgcolor: '#111210',
-        bordercolor: '#111210',
+        bgcolor: '#0a1220',
+        bordercolor: isLight ? '#1e3a5f' : '#60a5fa',
         font: {
           family: 'Inter, sans-serif',
-          color: '#f7f7f4',
+          color: '#f4f8ff',
           size: 12,
         },
       },
@@ -160,7 +169,7 @@ export function PlotlyChart({ figure, spec, table }: PlotlyChartProps) {
                       yref: 'y',
                       y0: avg,
                       y1: avg,
-                      line: { color: '#b8bab2', width: 1.25, dash: 'dot' },
+                      line: { color: isLight ? '#64748b' : '#7dd3fc', width: 1.25, dash: 'dot' },
                     },
                   ]
                 : [],
@@ -169,11 +178,11 @@ export function PlotlyChart({ figure, spec, table }: PlotlyChartProps) {
                 ? (baseLayout.xaxis as Record<string, unknown>)
                 : {}),
               showgrid: false,
-              linecolor: '#e6e6e0',
-              tickfont: { color: '#6c6e68', size: 11 },
+              linecolor: isLight ? '#cbd5e1' : 'rgba(148, 184, 232, 0.22)',
+              tickfont: { color: isLight ? '#475569' : '#a9bfd9', size: 11 },
               title: {
                 text: spec.x_label || spec.x || '',
-                font: { size: 11, color: '#6c6e68' },
+                font: { size: 11, color: isLight ? '#334155' : '#c4d6ec' },
                 standoff: 12,
               },
               automargin: true,
@@ -182,13 +191,13 @@ export function PlotlyChart({ figure, spec, table }: PlotlyChartProps) {
               ...(typeof baseLayout.yaxis === 'object' && baseLayout.yaxis
                 ? (baseLayout.yaxis as Record<string, unknown>)
                 : {}),
-              gridcolor: '#ecece6',
+              gridcolor: isLight ? '#e2e8f0' : 'rgba(148, 184, 232, 0.14)',
               griddash: 'dot',
-              zerolinecolor: '#deded7',
-              tickfont: { color: '#6c6e68', size: 11 },
+              zerolinecolor: isLight ? '#cbd5e1' : 'rgba(148, 184, 232, 0.24)',
+              tickfont: { color: isLight ? '#475569' : '#a9bfd9', size: 11 },
               title: {
                 text: spec.y_label || spec.y || '',
-                font: { size: 11, color: '#6c6e68' },
+                font: { size: 11, color: isLight ? '#334155' : '#c4d6ec' },
                 standoff: 10,
               },
               automargin: true,
@@ -199,7 +208,7 @@ export function PlotlyChart({ figure, spec, table }: PlotlyChartProps) {
             legend: {
               orientation: 'h',
               y: -0.1,
-              font: { size: 11, color: '#4e504b' },
+              font: { size: 11, color: isLight ? '#334155' : '#d4e2f4' },
             },
           }),
     };
@@ -225,7 +234,7 @@ export function PlotlyChart({ figure, spec, table }: PlotlyChartProps) {
         Plotly.purge(el);
       }
     };
-  }, [figure, spec, mode, supportsHatched, activePlotlyType, series]);
+  }, [figure, spec, mode, supportsHatched, activePlotlyType, series, isLight]);
 
   return (
     <div className="chart-shell">
@@ -259,6 +268,7 @@ export function PlotlyChart({ figure, spec, table }: PlotlyChartProps) {
           values={series.values}
           spec={spec}
           table={table}
+          theme={theme}
         />
       ) : (
         <div className="plotly-host">

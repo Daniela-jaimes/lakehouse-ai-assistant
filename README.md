@@ -2,7 +2,7 @@
 
 Proyecto final de **Bases de Datos II**. Un asistente que responde preguntas de negocio en español sobre la capa **Gold** del Lakehouse: genera `SELECT` validados con `sqlglot`, los ejecuta en Neon con un rol de solo lectura, selecciona una gráfica Plotly y transmite el análisis paso a paso en streaming NDJSON.
 
-> **Estado:** Proyecto al **100 % para sustentación final** — backend (**100 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación en vivo con **23/23 · 100 %** en `cag_rag`, validación por ejecución `gold_sql` en Neon **19/20 · 95,0 %** y verificación automática de cifras), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, **8 pruebas unitarias pasando**), CI en GitHub Actions (`.github/workflows/ci.yml`), `docker-compose.yml` probado en vivo con ambos servicios y evidencias `01`–`17`.
+> **Estado:** Proyecto al **100 % para sustentación final** — backend (**100 pruebas unitarias pasando**, RAG sembrado en Neon con `32` ítems 384d, ablación en vivo con **23/23 · 100 %** en `cag_rag`, validación por ejecución `gold_sql` en Neon **19/20 · 95,0 %** y verificación automática de cifras), **frontend completo** en `frontend/` (React + Vite + TypeScript + Plotly, **10 pruebas unitarias pasando**), CI en GitHub Actions (`.github/workflows/ci.yml`), `docker-compose.yml` probado en vivo con ambos servicios y evidencias `01`–`17`.
 
 ---
 
@@ -182,7 +182,7 @@ lakehouse-ai-assistant/
 │   │   ├── utils/format.ts          # Formateo COP, KPIs dinámicos y exportación CSV (UTF-8 BOM)
 │   │   ├── components/              # Sidebar, PromptBar, ArchitectureFlow, KpiStrip, ResultsPanel, HatchedBarChart, PlotlyChart, InsightsPanel
 │   │   ├── styles/                  # tokens.css y app.css (paleta piedra/blanco/carbón + responsive)
-│   │   └── __tests__/stream.test.ts # 8 pruebas unitarias con Vitest
+│   │   └── __tests__/stream.test.ts # 10 pruebas unitarias con Vitest
 │   ├── Dockerfile                   # Build multi-stage Node -> Nginx
 │   └── nginx.conf                   # Proxy /api/ sin buffering + cabeceras de seguridad
 ├── .github/workflows/ci.yml         # CI automático: pytest backend + vitest/build frontend
@@ -245,7 +245,7 @@ npm run dev
 cd backend
 pytest -q -m "not integration"
 
-# Frontend (8 pruebas + build de producción)
+# Frontend (10 pruebas + build de producción)
 cd ../frontend
 npm test
 npm run build

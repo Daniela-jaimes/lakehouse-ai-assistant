@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { QueryRun } from '../types/stream';
 import { formatDuration, formatModelName } from '../utils/format';
 
@@ -16,6 +16,7 @@ interface InsightsPanelProps {
   run: QueryRun;
   canRecalculate?: boolean;
   showMetrics?: boolean;
+  baseDelayMs?: number;
   onRetry: (bypassCache: boolean) => void;
 }
 
@@ -175,28 +176,34 @@ function renderInlineMarkdown(text: string): ReactNode[] {
   });
 }
 
-function renderStructuredAnalysis(rawText: string): ReactNode {
+function renderStructuredAnalysis(rawText: string, blockBaseDelayMs = 110): ReactNode {
   const blocks = parseAnalysisBlocks(rawText);
 
   return blocks.map((block, idx) => {
+    const fxStyle = {
+      '--fx-base': `${blockBaseDelayMs}ms`,
+      '--fx-step': '85ms',
+      '--fx-i': Math.min(idx, 10),
+    } as CSSProperties;
+
     switch (block.kind) {
       case 'heading':
         return (
-          <h3 key={`h-${idx}`} className="insight-subheading">
+          <h3 key={`h-${idx}`} className="insight-subheading fx-deep-item" style={fxStyle}>
             {renderInlineMarkdown(block.text)}
           </h3>
         );
 
       case 'paragraph':
         return (
-          <p key={`p-${idx}`} className="insight-paragraph">
+          <p key={`p-${idx}`} className="insight-paragraph fx-deep-item" style={fxStyle}>
             {renderInlineMarkdown(block.text)}
           </p>
         );
 
       case 'recommendation':
         return (
-          <div key={`rec-${idx}`} className="insight-callout">
+          <div key={`rec-${idx}`} className="insight-callout fx-deep-item" style={fxStyle}>
             <span className="insight-callout-icon" aria-hidden="true">
               <Lightbulb size={15} strokeWidth={2} />
             </span>
@@ -209,7 +216,7 @@ function renderStructuredAnalysis(rawText: string): ReactNode {
 
       case 'ul':
         return (
-          <ul key={`ul-${idx}`} className="insights-list">
+          <ul key={`ul-${idx}`} className="insights-list fx-deep-item" style={fxStyle}>
             {block.items.map((item, liIdx) => (
               <li key={liIdx}>
                 <span className="insight-bullet" aria-hidden="true" />
@@ -221,7 +228,7 @@ function renderStructuredAnalysis(rawText: string): ReactNode {
 
       case 'ol':
         return (
-          <ol key={`ol-${idx}`} className="insights-olist">
+          <ol key={`ol-${idx}`} className="insights-olist fx-deep-item" style={fxStyle}>
             {block.items.map((item, liIdx) => (
               <li key={liIdx}>
                 <span className="insight-rank tabular-nums">{liIdx + 1}</span>
@@ -237,7 +244,7 @@ function renderStructuredAnalysis(rawText: string): ReactNode {
         );
 
         return (
-          <div key={`tbl-${idx}`} className="insight-table-wrap">
+          <div key={`tbl-${idx}`} className="insight-table-wrap fx-deep-item" style={fxStyle}>
             <table className="insight-table">
               <thead>
                 <tr>
@@ -284,6 +291,7 @@ export function InsightsPanel({
   run,
   canRecalculate = false,
   showMetrics = true,
+  baseDelayMs = 0,
   onRetry,
 }: InsightsPanelProps) {
   const bodyText = run.analysisText || run.directAnswer || '';
@@ -292,7 +300,11 @@ export function InsightsPanel({
   const isStreaming = run.status === 'streaming';
 
   return (
-    <aside className="surface-card insights-card" aria-label="Hallazgos del analista IA">
+    <aside
+      className="surface-card insights-card fx-deep-item"
+      style={{ '--fx-base': `${baseDelayMs}ms`, '--fx-i': 0 } as CSSProperties}
+      aria-label="Hallazgos del analista IA"
+    >
       <div className="insights-header">
         <div className="insights-title-row">
           <span className="insights-mark" aria-hidden="true">
@@ -345,7 +357,7 @@ export function InsightsPanel({
 
         {!isSinDatos && cleanText && (
           <div className="insights-prose">
-            {renderStructuredAnalysis(cleanText)}
+            {renderStructuredAnalysis(cleanText, baseDelayMs + 110)}
             {isStreaming && <span className="stream-caret" aria-hidden="true" />}
           </div>
         )}

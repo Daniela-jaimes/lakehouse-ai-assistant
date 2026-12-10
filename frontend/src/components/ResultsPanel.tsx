@@ -4,11 +4,13 @@ import {
   Code2,
   Copy,
   Download,
+  ImageDown,
   ShieldAlert,
   ShieldCheck,
   Table2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import Plotly from 'plotly.js-basic-dist-min';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { QueryRun } from '../types/stream';
 import {
   downloadCsv,
@@ -24,9 +26,10 @@ type ResultTab = 'chart' | 'table' | 'sql';
 interface ResultsPanelProps {
   run: QueryRun;
   canViewSql?: boolean;
+  theme?: 'dark' | 'light';
 }
 
-export function ResultsPanel({ run, canViewSql = true }: ResultsPanelProps) {
+export function ResultsPanel({ run, canViewSql = true, theme = 'dark' }: ResultsPanelProps) {
   const hasChart = Boolean(run.chart);
   const hasTable = Boolean(run.table && run.table.columns.length > 0);
   const hasSql =
@@ -34,6 +37,8 @@ export function ResultsPanel({ run, canViewSql = true }: ResultsPanelProps) {
 
   const [activeTab, setActiveTab] = useState<ResultTab>('chart');
   const [copiedSql, setCopiedSql] = useState(false);
+  const [downloadingChart, setDownloadingChart] = useState(false);
+  const chartWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (hasChart) {
@@ -75,6 +80,126 @@ export function ResultsPanel({ run, canViewSql = true }: ResultsPanelProps) {
       .replace(/^-|-$/g, '')
       .slice(0, 42);
     downloadCsv(run.table.columns, run.table.rows, `${slug || 'lakehouse-resultado'}.csv`);
+  };
+
+  const handleDownloadChart = async () => {
+    const root = chartWrapRef.current;
+    if (!root || !run.chart) return;
+
+    const title = run.chart.spec.title || run.question || 'grafica-lakehouse';
+    const slug =
+      title
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 42) || 'grafica-lakehouse';
+
+    const triggerDownload = (url: string) => {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${slug}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    };
+
+    setDownloadingChart(true);
+    try {
+      const plotlyEl = root.querySelector('.plotly-canvas') as HTMLElement | null;
+      if (plotlyEl) {
+        const exporter = Plotly as unknown as {
+          toImage: (el: HTMLElement, opts: Record<string, unknown>) => Promise<string>;
+        };
+        const url = await exporter.toImage(plotlyEl, {
+          format: 'png',
+          width: 1200,
+          height: 640,
+          scale: 2,
+        });
+        triggerDownload(url);
+        return;
+      }
+
+      const svgEl = root.querySelector('svg.hatched-chart-svg') as SVGSVGElement | null;
+      if (!svgEl) return;
+
+      const baseW = Number(svgEl.getAttribute('width')) || svgEl.clientWidth || 800;
+      const baseH = Number(svgEl.getAttribute('height')) || svgEl.clientHeight || 294;
+      const headerH = 44;
+      const totalH = baseH + headerH;
+
+      const cloned = svgEl.cloneNode(true) as SVGSVGElement;
+      const ns = 'http://www.w3.org/2000/svg';
+      cloned.setAttribute('xmlns', ns);
+      cloned.setAttribute('width', String(baseW));
+      cloned.setAttribute('height', String(totalH));
+      cloned.setAttribute('viewBox', `0 0 ${baseW} ${totalH}`);
+
+      const wrapper = document.createElementNS(ns, 'g');
+      wrapper.setAttribute('transform', `translate(0, ${headerH})`);
+      while (cloned.firstChild) {
+        wrapper.appendChild(cloned.firstChild);
+      }
+
+      const isLight = theme === 'light';
+      const styleEl = document.createElementNS(ns, 'style');
+      styleEl.textContent = isLight
+        ? '.hc-gridline{stroke:#e2e8f0;stroke-dasharray:2 3;}' +
+          '.hc-avg-line{stroke:#1e3a5f;stroke-width:1.35;stroke-dasharray:3 3;}' +
+          '.hc-y-tick,.hc-x-tick{font-family:Inter,sans-serif;font-size:11px;fill:#64748b;}' +
+          '.hc-x-tick.is-active{fill:#0b1220;font-weight:700;}' +
+          '.hc-avg-text{font-family:Inter,sans-serif;font-size:11px;font-weight:600;fill:#0f294a;}'
+        : '.hc-gridline{stroke:rgba(148,184,232,0.16);stroke-dasharray:2 3;}' +
+          '.hc-avg-line{stroke:#7dd3fc;stroke-width:1.35;stroke-dasharray:3 3;}' +
+          '.hc-y-tick,.hc-x-tick{font-family:Inter,sans-serif;font-size:11px;fill:#9db4d0;}' +
+          '.hc-x-tick.is-active{fill:#ffffff;font-weight:700;}' +
+          '.hc-avg-text{font-family:Inter,sans-serif;font-size:11px;font-weight:600;fill:#e0f2fe;}';
+
+      const bgRect = document.createElementNS(ns, 'rect');
+      bgRect.setAttribute('width', '100%');
+      bgRect.setAttribute('height', '100%');
+      bgRect.setAttribute('rx', '16');
+      bgRect.setAttribute('fill', isLight ? '#ffffff' : '#0b1220');
+
+      const titleText = document.createElementNS(ns, 'text');
+      titleText.setAttribute('x', '24');
+      titleText.setAttribute('y', '28');
+      titleText.setAttribute('fill', isLight ? '#0b1220' : '#f4f8ff');
+      titleText.setAttribute('font-family', 'Plus Jakarta Sans, Inter, sans-serif');
+      titleText.setAttribute('font-size', '15');
+      titleText.setAttribute('font-weight', '700');
+      titleText.textContent = title;
+
+      cloned.appendChild(styleEl);
+      cloned.appendChild(bgRect);
+      cloned.appendChild(titleText);
+      cloned.appendChild(wrapper);
+
+      const serialized = new XMLSerializer().serializeToString(cloned);
+      const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(serialized)}`;
+
+      await new Promise<void>((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = baseW * 2;
+          canvas.height = totalH * 2;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.scale(2, 2);
+            ctx.drawImage(img, 0, 0, baseW, totalH);
+            triggerDownload(canvas.toDataURL('image/png'));
+          }
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = dataUrl;
+      });
+    } finally {
+      setDownloadingChart(false);
+    }
   };
 
   const panelTitle =
@@ -139,6 +264,18 @@ export function ResultsPanel({ run, canViewSql = true }: ResultsPanelProps) {
             )}
           </div>
 
+          {activeTab === 'chart' && hasChart && (
+            <button
+              type="button"
+              className="btn-secondary-sm"
+              onClick={() => void handleDownloadChart()}
+              disabled={downloadingChart}
+            >
+              <ImageDown size={14} strokeWidth={1.85} />
+              <span>{downloadingChart ? 'Generando...' : 'Descargar PNG'}</span>
+            </button>
+          )}
+
           {activeTab === 'table' && hasTable && (
             <button
               type="button"
@@ -167,11 +304,14 @@ export function ResultsPanel({ run, canViewSql = true }: ResultsPanelProps) {
         {activeTab === 'chart' && (
           <>
             {run.chart ? (
-              <PlotlyChart
-                figure={run.chart.figure}
-                spec={run.chart.spec}
-                table={run.table}
-              />
+              <div ref={chartWrapRef} className="chart-export-root">
+                <PlotlyChart
+                  figure={run.chart.figure}
+                  spec={run.chart.spec}
+                  table={run.table}
+                  theme={theme}
+                />
+              </div>
             ) : run.status === 'streaming' ? (
               <div className="chart-skeleton" aria-busy="true" aria-label="Generando visualización">
                 <div className="skeleton-bars">
@@ -219,7 +359,15 @@ export function ResultsPanel({ run, canViewSql = true }: ResultsPanelProps) {
               </thead>
               <tbody>
                 {run.table.rows.map((row, rIdx) => (
-                  <tr key={rIdx}>
+                  <tr
+                    key={rIdx}
+                    className="fx-deep-item"
+                    style={{
+                      '--fx-base': '0ms',
+                      '--fx-step': '35ms',
+                      '--fx-i': Math.min(rIdx, 12),
+                    } as CSSProperties}
+                  >
                     {run.table!.columns.map((col) => {
                       const val = row[col];
                       const numeric = typeof val === 'number';

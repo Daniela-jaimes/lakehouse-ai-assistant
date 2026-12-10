@@ -1,15 +1,16 @@
 import {
   Activity,
   AlertTriangle,
-  Calendar,
   CheckCircle2,
   Menu,
+  Moon,
   PanelLeftOpen,
   RefreshCw,
+  Sun,
   X,
   Zap,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   checkHealth,
   clearBackendCache,
@@ -23,6 +24,7 @@ import {
   saveSession,
   type AuthSession,
 } from './auth/session';
+import { AudioToggleButton, useAmbientAudio } from './components/AmbientAudio';
 import { ArchitectureFlow } from './components/ArchitectureFlow';
 import { BrandLogo } from './components/BrandLogo';
 import { InsightsPanel } from './components/InsightsPanel';
@@ -36,8 +38,10 @@ import {
   reduceRunEvent,
   type QueryRun,
 } from './types/stream';
+import { deriveKpis } from './utils/format';
 
 const STORAGE_PREFIX = 'lakehouse_ai_history_v1';
+const THEME_KEY = 'lakehouse_theme_v1';
 const MAX_HISTORY = 24;
 
 function historyStorageKey(username: string): string {
@@ -79,6 +83,28 @@ export function App() {
   const [errorsList, setErrorsList] = useState<BackendErrorEntry[]>([]);
   const [errorsCount, setErrorsCount] = useState<number | null>(null);
   const [errorsFetchError, setErrorsFetchError] = useState<string | null>(null);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return window.localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [theme]);
+
+  const { audioRef, isActive: audioActive, toggleAudio } = useAmbientAudio();
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const isAdmin = session?.role === 'admin';
   const abortRef = useRef<AbortController | null>(null);
@@ -292,36 +318,33 @@ export function App() {
     }
   }, []);
 
-  // Sequential progressive reveal: 1. Pipeline -> 2. KPIs -> 3. Gráfica/Tabla/SQL -> 4. Hallazgos
-  const showKpis =
-    activeRun !== null &&
-    (Boolean(activeRun.table) ||
-      activeRun.validations.length > 0 ||
-      Boolean(activeRun.directAnswer) ||
-      Boolean(activeRun.metrics) ||
-      Boolean(activeRun.error) ||
-      activeRun.status !== 'streaming');
-
-  const showResults =
+  // Sequential Deep-List cascade once response is complete:
+  // 1. Each KPI card enters one-by-one -> 2. Gráfica/Tabla/SQL -> 3. Hallazgos + blocks
+  const hasResults =
     activeRun !== null &&
     (Boolean(activeRun.table) ||
       Boolean(activeRun.chart) ||
       (isAdmin && (Boolean(activeRun.sql?.raw) || activeRun.validations.length > 0)));
-
-  const showInsights =
-    activeRun !== null &&
-    (Boolean(activeRun.analysisText) ||
-      Boolean(activeRun.directAnswer) ||
-      Boolean(activeRun.error) ||
-      activeRun.flow.analyst === 'active' ||
-      activeRun.flow.analyst === 'done' ||
-      activeRun.status !== 'streaming');
-
-  if (!session) {
-    return <LoginScreen onLogin={handleLogin} />;
-  }
+  const isRunReady = activeRun !== null && activeRun.status !== 'streaming';
+  const kpiCount = isRunReady
+    ? (isAdmin ? deriveKpis(activeRun) : deriveKpis(activeRun).filter((c) => c.id !== 'metrics')).length
+    : 0;
+  const kpiBaseMs = 40;
+  const resultsBaseMs = kpiBaseMs + Math.max(kpiCount, 1) * 135 + 120;
+  const insightsBaseMs = hasResults ? resultsBaseMs + 340 : resultsBaseMs;
 
   return (
+    <>
+    <audio ref={audioRef} src="/ambient-space.mp3" loop preload="auto" />
+    {!session ? (
+      <LoginScreen
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        audioActive={audioActive}
+        onToggleAudio={toggleAudio}
+        onLogin={handleLogin}
+      />
+    ) : (
     <div className={`app-shell ${sidebarCollapsed ? 'is-sidebar-hidden' : ''}`}>
       <Sidebar
         session={session}
@@ -332,6 +355,7 @@ export function App() {
         cacheMessage={cacheMessage}
         errorsOpen={errorsOpen}
         errorsCount={errorsCount}
+        theme={theme}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileMenuOpen}
         onToggleCollapse={() => setSidebarCollapsed(true)}
@@ -367,21 +391,28 @@ export function App() {
                 <PanelLeftOpen size={17} strokeWidth={1.85} />
               </button>
             )}
-            {sidebarCollapsed && <BrandLogo size={28} variant="on-dark" />}
+            {sidebarCollapsed && <BrandLogo size={28} variant={theme === 'dark' ? 'on-dark' : 'on-light'} />}
             <h1 className="topbar-title">Asistente de analítica</h1>
           </div>
 
           <div className="topbar-meta">
-            <span className="meta-pill">
-              <Calendar size={13} strokeWidth={1.85} />
-              <span>Corte 2026-11-11 · Muestra 20 %</span>
-            </span>
             {activeRun?.cached && (
               <span className="meta-pill meta-pill--positive">
                 <Zap size={13} strokeWidth={2} />
                 <span>Caché LRU</span>
               </span>
             )}
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            >
+              {theme === 'dark' ? <Sun size={14} strokeWidth={1.9} /> : <Moon size={14} strokeWidth={1.9} />}
+              <span>{theme === 'dark' ? 'Claro' : 'Oscuro'}</span>
+            </button>
+            <AudioToggleButton isActive={audioActive} onToggle={toggleAudio} />
           </div>
         </header>
 
@@ -447,6 +478,7 @@ export function App() {
               canBypassCache={isAdmin}
               isStreaming={Boolean(isStreaming)}
               showSuggestions={!activeRun && !errorsOpen}
+              theme={theme}
               onChange={setPromptValue}
               onToggleBypassCache={() => setBypassCache((prev) => !prev)}
               onSubmit={(q) => void executeQuestion(q)}
@@ -476,7 +508,7 @@ export function App() {
 
                 {/* 1. Arquitectura del pipeline en vivo (solo Admin) */}
                 {isAdmin && (
-                  <div className="reveal-step">
+                  <div className="fx-deep-item">
                     <ArchitectureFlow
                       run={activeRun}
                       collapsed={flowCollapsed}
@@ -486,28 +518,48 @@ export function App() {
                   </div>
                 )}
 
-                {/* 2. KPIs (Admin: 4 tarjetas + popover técnico | Usuario: 3 tarjetas + lenguaje natural) */}
-                {showKpis && <KpiStrip run={activeRun} isAdmin={isAdmin} />}
-
-                {/* 3. Gráfica / Tabla (+ SQL solo para Admin) */}
-                {showResults && (
-                  <div className="reveal-step">
-                    <ResultsPanel run={activeRun} canViewSql={isAdmin} />
+                {!isRunReady && (
+                  <div className="surface-card loading-stage-card fx-deep-item" role="status" aria-live="polite">
+                    <div className="loading-stage-dots" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </div>
+                    <p className="loading-stage-title">Preparando tu análisis...</p>
+                    <p className="loading-stage-sub">
+                      Consultando métricas en el Lakehouse y verificando cifras exactas.
+                    </p>
                   </div>
                 )}
 
-                {/* 4. Hallazgos del analista */}
-                {showInsights && (
-                  <div className="reveal-step">
-                    <InsightsPanel
-                      run={activeRun}
-                      canRecalculate={isAdmin}
-                      showMetrics={isAdmin}
-                      onRetry={(noCache) =>
-                        void executeQuestion(activeRun.question, noCache)
-                      }
-                    />
+                {/* 2. KPIs (cada tarjeta aparece secuencialmente) */}
+                {isRunReady && (
+                  <KpiStrip key={`kpi-${activeRun.id}`} run={activeRun} isAdmin={isAdmin} baseDelayMs={kpiBaseMs} />
+                )}
+
+                {/* 3. Gráfica / Tabla (+ SQL solo para Admin) */}
+                {isRunReady && hasResults && (
+                  <div
+                    key={`res-${activeRun.id}`}
+                    className="fx-deep-item"
+                    style={{ '--fx-base': `${resultsBaseMs}ms`, '--fx-i': 0 } as CSSProperties}
+                  >
+                    <ResultsPanel run={activeRun} canViewSql={isAdmin} theme={theme} />
                   </div>
+                )}
+
+                {/* 4. Hallazgos del analista (con cascada interna de bloques) */}
+                {isRunReady && (
+                  <InsightsPanel
+                    key={`ins-${activeRun.id}`}
+                    run={activeRun}
+                    canRecalculate={isAdmin}
+                    showMetrics={isAdmin}
+                    baseDelayMs={insightsBaseMs}
+                    onRetry={(noCache) =>
+                      void executeQuestion(activeRun.question, noCache)
+                    }
+                  />
                 )}
               </>
             )}
@@ -515,5 +567,7 @@ export function App() {
         </div>
       </main>
     </div>
+    )}
+    </>
   );
 }
